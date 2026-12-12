@@ -1,0 +1,142 @@
+# =============================================================
+# OhmSight .gitignore
+# Commit: code, configs, label files, small reports and figures.
+# Keep local: image datasets, working data, trained models, runs.
+# Why: docs/decisions/0001-keep-image-data-out-of-git.md
+# =============================================================
+
+
+# -------------------------------------------------------------
+# 1. Large artifacts (project brief: never committed)
+#    data/   working copies of the dataset
+#    models/ trained weights
+#    Each folder stays in git through its .gitkeep file.
+#    models/demo/ is reserved for the one small model the demo
+#    app will ship (pre-commit blocks files over 5 MB).
+#    "/" anchors these to the repo root, so code folders with the
+#    same name (e.g. web/src/models) are still committed.
+# -------------------------------------------------------------
+/data/*
+!/data/.gitkeep
+/models/*
+!/models/.gitkeep
+!/models/demo/
+runs/
+mlruns/
+
+
+# -------------------------------------------------------------
+# 2. Image and video data
+#    Ignored by extension, not by folder: the label files in the
+#    original dataset (4-band/4-band.json, 5-band/5-band.json)
+#    stay committed, and new photo folders are ignored anywhere.
+# -------------------------------------------------------------
+*.jpg
+*.jpeg
+*.png
+*.bmp
+*.gif
+*.tif
+*.tiff
+*.webp
+*.heic
+*.JPG
+*.JPEG
+*.PNG
+*.BMP
+*.GIF
+*.TIF
+*.TIFF
+*.WEBP
+*.HEIC
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.MP4
+*.AVI
+*.MOV
+
+# Images that ARE committed (these rules must stay below the ones above)
+!reports/**/*.png
+!reports/**/*.jpg
+!docs/**/*.png
+!docs/**/*.jpg
+# When the web app is added, re-include its static images here too.
+
+
+# -------------------------------------------------------------
+# 3. Model weights and packed data, wherever they end up
+# -------------------------------------------------------------
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.tflite
+*.safetensors
+*.h5
+*.hdf5
+*.npy
+*.npz
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+
+# The demo model is committed (this rule must stay below the ones above)
+!/models/demo/**
+
+
+# -------------------------------------------------------------
+# 4. Python
+# -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+
+# -------------------------------------------------------------
+# 5. Web (React + Vite)
+# -------------------------------------------------------------
+node_modules/
+web/dist/
+*.tsbuildinfo
+
+
+# -------------------------------------------------------------
+# 6. Python build output
+# -------------------------------------------------------------
+build/
+dist/
+
+
+# -------------------------------------------------------------
+# 7. Secrets and local config
+# -------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+
+# -------------------------------------------------------------
+# 8. Editor and OS files
+# -------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini

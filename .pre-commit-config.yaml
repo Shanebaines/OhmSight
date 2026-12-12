@@ -1,0 +1,23 @@
+# Git hooks that run on every commit, installed by `make setup`.
+# Run them on all files with: uv run pre-commit run --all-files
+# Keep the ruff rev equal to the ruff version in uv.lock (docs/decisions/0002).
+
+# Original dataset folders are never modified (CLAUDE.md).
+exclude: ^(4-band|5-band|train)/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: check-added-large-files
+        args: [--maxkb=5120] # 5 MB
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format

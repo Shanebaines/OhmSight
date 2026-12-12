@@ -1,0 +1,92 @@
+[project]
+name = "ohmsight"
+dynamic = ["version"]
+description = "Detect a resistor in an image, classify its color bands and decode its value."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Shane Malan Baines" }]
+# Core runtime dependencies. Why here and not in a group: docs/decisions/0002.
+dependencies = [
+    "numpy>=2.4.6",
+    "pillow>=13.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.173.2",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+]
+# Training stack (Ultralytics, PyTorch, ...) is added in the training steps.
+train = []
+# FastAPI service dependencies are added in the serving step.
+serve = []
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "ohmsight/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ohmsight"]
+
+# --- Ruff: lint + format ----------------------------------------------------
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # import sorting
+    "B",   # bugbear: likely bugs
+    "UP",  # pyupgrade: modern syntax
+    "N",   # pep8 naming
+    "SIM", # simplifications
+    "RUF", # ruff-specific
+    "D",   # docstrings on public modules, classes and functions
+]
+# These rules conflict with `ruff format`, which already handles them.
+ignore = ["W191", "D206", "D300"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Test names explain themselves; docstrings are required in ohmsight/ only.
+"tests/**" = ["D"]
+
+# --- mypy: strict on the package, tests are not type-checked ---------------
+[tool.mypy]
+python_version = "3.11"
+files = ["ohmsight"]
+strict = true
+warn_unreachable = true
+
+# --- pytest + coverage -------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--cov",
+    "--cov-report=term-missing",
+]
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["ohmsight"]
+branch = true
+
+[tool.coverage.report]
+skip_empty = true
