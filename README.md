@@ -1,5 +1,7 @@
 # OhmSight
 
+[![CI](https://github.com/Shanebaines/OhmSight/actions/workflows/ci.yml/badge.svg)](https://github.com/Shanebaines/OhmSight/actions/workflows/ci.yml)
+
 OhmSight reads the color bands on a resistor from a photo or webcam frame and
 tells you its value. It works as a cascade, so each stage can be tested on its
 own: a detector finds the resistor, a band model locates and classifies each
@@ -25,6 +27,9 @@ make format     # apply ruff fixes and formatting
 make typecheck  # mypy on the ohmsight package
 make test       # pytest with coverage
 ```
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same
+checks on Python 3.11 and 3.12 for every push and pull request.
 
 ## Project layout
 
