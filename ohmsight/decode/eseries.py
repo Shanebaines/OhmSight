@@ -3,13 +3,13 @@
 A series EN has N preferred values per decade, spaced almost evenly on a log
 scale: each is about 10^(1/N) times the one before. Resistors are made in
 these values, and the tolerance suggests the series: a ±5% resistor normally
-has an E24 value. The decoder can use this as a prior.
+has an E24 value. The decoder (decoder.py) uses this as a prior.
 
-Not used by the decoder yet. See docs/decisions/0006.
+See docs/decisions/0006.
 """
 
 from collections.abc import Iterable, Mapping
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, localcontext
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
@@ -99,6 +99,22 @@ a starting value, not a tuned one. Tune it on the validation split, never on
 the test split.
 """
 
+# Each series as a set, and the set of values that count as standard for
+# each implied series: the series itself plus every coarser one (see prior).
+_SETS: Final[Mapping[ESeries, frozenset[Decimal]]] = MappingProxyType(
+    {series: frozenset(MANTISSAS[series]) for series in ESeries}
+)
+_ANY_SERIES: Final[frozenset[Decimal]] = frozenset().union(*_SETS.values())
+_STANDARD_FOR: Final[Mapping[ESeries, frozenset[Decimal]]] = MappingProxyType(
+    {
+        implied: frozenset().union(
+            *(_SETS[s] for s in ESeries if s.per_decade <= implied.per_decade)
+        )
+        for implied in ESeries
+    }
+)
+_HUNDREDTH: Final = Decimal("0.01")
+
 # Smallest tolerance (percent) for each series, coarsest series first.
 # Anything under ±1% (±0.5% and better) gets E192.
 _SERIES_BY_TOLERANCE: Final[tuple[tuple[Decimal, ESeries], ...]] = (
@@ -125,6 +141,21 @@ def _positive(value: Decimal | float, name: str) -> Decimal:
 def _ratio(a: Decimal, b: Decimal) -> Decimal:
     """How many times larger the larger value is than the smaller (>= 1)."""
     return a / b if a >= b else b / a
+
+
+def _in(value: Decimal, mantissas: frozenset[Decimal]) -> bool:
+    """Tell whether a positive value is within REL_TOL of a value in a set.
+
+    Every preferred value has at most 3 significant figures, so a value within
+    REL_TOL of one rounds to it at 3 significant figures. That turns the
+    search into one set lookup.
+    """
+    mantissa = value.scaleb(-value.adjusted())  # from 1 up to 10
+    rounded = mantissa.quantize(_HUNDREDTH, rounding=ROUND_HALF_EVEN)
+    if abs(mantissa - rounded) > REL_TOL * mantissa:
+        return False
+    # 9.9999999999 rounds to 10.00: the first value of the next decade.
+    return (rounded if rounded < 10 else Decimal(1)) in mantissas
 
 
 def standard_values(series: ESeries, decades: Iterable[int]) -> list[Decimal]:
@@ -190,10 +221,7 @@ def is_standard(ohms: Decimal | float, series: ESeries | None = None) -> bool:
         ValueError: If ``ohms`` is not above 0 or ``series`` is not an E series.
     """
     value = _positive(ohms, "ohms")
-    to_check = list(ESeries) if series is None else [ESeries(series)]
-    return any(
-        _ratio(nearest_standard(value, each), value) - 1 <= REL_TOL for each in to_check
-    )
+    return _in(value, _ANY_SERIES if series is None else _SETS[ESeries(series)])
 
 
 def series_for_tolerance(tolerance: Decimal | float) -> ESeries:
@@ -240,7 +268,6 @@ def prior(ohms: Decimal | float, tolerance: Decimal | float) -> float:
         ValueError: If an argument is not above 0.
     """
     implied = series_for_tolerance(tolerance)
-    accepted = [series for series in ESeries if series.per_decade <= implied.per_decade]
-    if any(is_standard(ohms, series) for series in accepted):
+    if _in(_positive(ohms, "ohms"), _STANDARD_FOR[implied]):
         return PRIOR_STANDARD
     return PRIOR_FLOOR

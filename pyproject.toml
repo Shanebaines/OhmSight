@@ -57,6 +57,8 @@ select = [
 ]
 # These rules conflict with `ruff format`, which already handles them.
 ignore = ["W191", "D206", "D300"]
+# The multiplication sign is used on purpose in UI text ("47 × 100").
+allowed-confusables = ["×"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
