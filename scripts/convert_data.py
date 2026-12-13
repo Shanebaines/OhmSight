@@ -80,7 +80,7 @@ MANIFEST_COLUMNS = (
     "tolerance",
     "band_count",
     "band_colors",
-    "group_id",
+    "photo_group",
     "width",
     "height",
     "sha256",
@@ -891,10 +891,13 @@ def decimal_text(value: Decimal) -> str:
     return format(value.normalize(), "f")
 
 
-def group_id(
+def photo_group(
     source: str, inside: PurePosixPath, labels: SourceLabels, stem: str
 ) -> str:
-    """Name the group an image must share a split with.
+    """Name the photo group of an image: copies of one photo, or one resistor.
+
+    ``scripts/dedupe_and_split.py`` joins photo groups with duplicates,
+    values and sessions into the groups the split keeps together.
 
     In order: the original photo Roboflow names (copies of one photo), the
     name before Roboflow's ``_jpg.rf.<hash>``, the value folder (one
@@ -942,7 +945,7 @@ class Record:
     whole_color: str | None
     value: ValueLabel | None
     band_colors: tuple[Color, ...] | None
-    group_id: str
+    photo_group: str
 
 
 @dataclass(frozen=True)
@@ -1102,7 +1105,7 @@ class _Converter:
                 whole_color=mapped.whole_color,
                 value=labels.value,
                 band_colors=band_colors(labels.value),
-                group_id=group_id(info.source, inside, labels, info.path.stem),
+                photo_group=photo_group(info.source, inside, labels, info.path.stem),
             )
         )
         result.converted += 1
@@ -1342,7 +1345,7 @@ def manifest_text(conversion: Conversion) -> str:
                 decimal_text(value.tolerance) if value and value.tolerance else "",
                 value.band_count if value and value.band_count else "",
                 " ".join(record.band_colors or ()),
-                record.group_id,
+                record.photo_group,
                 record.width,
                 record.height,
                 record.info.sha256,

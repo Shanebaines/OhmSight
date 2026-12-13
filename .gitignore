@@ -11,6 +11,10 @@
 #    data/   working copies of the dataset
 #    models/ trained weights
 #    Each folder stays in git through its .gitkeep file.
+#    data/splits/ is the exception: the split lists and the
+#    frozen test checksum are small text files, and committing
+#    them is what keeps the test split frozen
+#    (docs/decisions/0010-group-split-no-leakage.md).
 #    models/demo/ is reserved for the one small model the demo
 #    app will ship (pre-commit blocks files over 5 MB).
 #    "/" anchors these to the repo root, so code folders with the
@@ -18,6 +22,8 @@
 # -------------------------------------------------------------
 /data/*
 !/data/.gitkeep
+!/data/splits/
+/data/splits/*.tmp
 /models/*
 !/models/.gitkeep
 !/models/demo/

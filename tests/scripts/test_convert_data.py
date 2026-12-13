@@ -303,9 +303,9 @@ def test_coco_negatives_and_groups(tmp_path, coco_export):
     assert result.label("detection", "train/empty.png") == ""
     assert result.label("detection", "train/capacitor.png") == ""
     assert {row["tasks"] for row in rows.values()} == {"detection"}
-    assert rows["train/a.png"]["group_id"] == "export:photo_1"  # Roboflow's name
-    assert rows["valid/b_jpg.rf.0123abcd.png"]["group_id"] == "export:b"
-    assert rows["train/empty.png"]["group_id"] == "export:train/empty"
+    assert rows["train/a.png"]["photo_group"] == "export:photo_1"  # Roboflow's name
+    assert rows["valid/b_jpg.rf.0123abcd.png"]["photo_group"] == "export:b"
+    assert rows["train/empty.png"]["photo_group"] == "export:train/empty"
     row = rows["train/a.png"]
     assert (row["author"], row["license"], row["source"]) == (
         "Test Author",
@@ -482,8 +482,8 @@ def test_folder_values_go_to_full_value_with_band_colors(tmp_path, value_folders
         "4",
     )
     assert row["band_colors"] == "yellow violet red gold"
-    assert row["group_id"] == "4-band:4B-4K7-T5"
-    assert rows["4-band/4B-4K7-T5/2.jpg"]["group_id"] == "4-band:4B-4K7-T5"
+    assert row["photo_group"] == "4-band:4B-4K7-T5"
+    assert rows["4-band/4B-4K7-T5/2.jpg"]["photo_group"] == "4-band:4B-4K7-T5"
     one = rows["4-band/4B-1R-T5/1.jpg"]
     assert (one["value_ohms"], one["band_colors"]) == ("1", "brown black gold gold")
     original = value_folders / "4-band" / "4B-4K7-T5" / "1.jpg"
@@ -531,7 +531,7 @@ def test_values_in_file_names_and_unlabeled_images(tmp_path):
     (record,) = conversion.records
     assert record.value is not None
     assert (record.value.ohms, record.value.tolerance) == (220, 5)
-    assert record.group_id == "named:220ohm"
+    assert record.photo_group == "named:220ohm"
 
 
 def test_extension_follows_the_content(tmp_path):
@@ -836,12 +836,12 @@ def test_bad_label_map_is_a_usage_error(tmp_path, yolo_source):
     assert exit_info.value.code == 2
 
 
-def test_group_ids():
+def test_photo_groups():
     labels = cd.SourceLabels()
     inside = PurePosixPath("train/x.jpg")
-    assert cd.group_id("s", inside, labels, "x") == "s:train/x"
+    assert cd.photo_group("s", inside, labels, "x") == "s:train/x"
     labels.original = "folder\\photo_3.jpg"
-    assert cd.group_id("s", inside, labels, "x") == "s:photo_3"
+    assert cd.photo_group("s", inside, labels, "x") == "s:photo_3"
 
 
 def test_band_colors_need_tolerance_band_count_and_showable_value():

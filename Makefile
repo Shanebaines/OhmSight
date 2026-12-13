@@ -3,7 +3,7 @@
 # cmd.exe (Windows) or sh (Linux, macOS, Git Bash).
 
 .PHONY: setup lint format typecheck test \
-	audit convert crop-samples train-detector train-bands train-color eval serve web
+	audit convert crop-samples split verify-split train-detector train-bands train-color eval serve web
 
 # Create .venv from uv.lock (fails if the lockfile is out of date)
 # and install the git pre-commit hook.
@@ -43,6 +43,19 @@ convert:
 # TASK=color (default), detection or band.
 crop-samples:
 	uv run python scripts/crop_samples.py $(if $(TASK),--task $(TASK))
+
+# Remove duplicates, group related images and split them about 70/15/15
+# without leakage. Writes data/splits/, the split columns of
+# data/manifest.csv, reports/split_report.md and reports/dedupe_examples.png.
+# The first run freezes the test split; later runs keep it, or stop if it
+# changed. SEED=<n> picks another split. REFREEZE=1 chooses and freezes a new
+# test split: only while no model has been tuned or evaluated on the old one.
+split:
+	uv run python scripts/dedupe_and_split.py $(if $(SEED),--seed $(SEED)) $(if $(REFREEZE),--refreeze)
+
+# Check that data/splits/test.txt still matches data/splits/test.sha256.
+verify-split:
+	uv run python scripts/dedupe_and_split.py --verify
 
 # Reserved for later steps.
 train-detector train-bands train-color eval serve web:
