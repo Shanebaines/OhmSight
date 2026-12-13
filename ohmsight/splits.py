@@ -6,6 +6,10 @@ script that trains, tunes or evaluates reads its lists with
 :func:`read_split`, which checks the frozen test list first: a changed test
 list stops the script with a loud error instead of silently giving numbers
 that cannot be compared. Why: docs/decisions/0010-group-split-no-leakage.md.
+
+Synthetic images (``scripts/make_synthetic.py``) are training data only: their
+ids start with ``synthetic-``, and :func:`read_split` refuses a val or test
+list that holds one. Why: docs/decisions/0012-synthetic-images.md.
 """
 
 import hashlib
@@ -15,10 +19,21 @@ from typing import Final
 SPLITS: Final = ("train", "val", "test")
 FROZEN_FILE: Final = "test.sha256"
 TEST_FILE: Final = "test.txt"
+SYNTHETIC_PREFIX: Final = "synthetic-"
+"""Every synthetic image id starts with this, and no real image id does."""
 
 
 class FrozenSplitError(RuntimeError):
     """The frozen test list is missing or no longer matches its checksum."""
+
+
+class SyntheticSplitError(RuntimeError):
+    """A val or test list holds a synthetic image, which is for training only."""
+
+
+def is_synthetic(image_id: str) -> bool:
+    """Tell whether an image id names a synthetic image."""
+    return image_id.startswith(SYNTHETIC_PREFIX)
 
 
 def digest(data: bytes) -> str:
@@ -55,12 +70,24 @@ def read_split(folder: Path, name: str) -> list[str]:
     Raises:
         ValueError: If ``name`` is not a split name.
         FrozenSplitError: If the frozen test list is missing or changed.
+        SyntheticSplitError: If ``name`` is val or test and the list holds a
+            synthetic image id.
         FileNotFoundError: If the list does not exist.
     """
     if name not in SPLITS:
         raise ValueError(f"split must be one of {', '.join(SPLITS)}, got {name!r}")
     verify_frozen_test(folder)
-    return _read_list(folder / f"{name}.txt")
+    path = folder / f"{name}.txt"
+    ids = _read_list(path)
+    synthetic = [image_id for image_id in ids if is_synthetic(image_id)]
+    if name != "train" and synthetic:
+        raise SyntheticSplitError(
+            f"SYNTHETIC IMAGE IN {name.upper()}: {path} lists {len(synthetic)}"
+            f" synthetic image(s), such as {synthetic[0]}. Synthetic images are"
+            " for training only: evaluating on them would measure the renderer,"
+            " not real photos. Remove them from the list."
+        )
+    return ids
 
 
 def verify_frozen_test(folder: Path) -> list[str]:

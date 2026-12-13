@@ -3,7 +3,7 @@
 # cmd.exe (Windows) or sh (Linux, macOS, Git Bash).
 
 .PHONY: setup lint format typecheck test \
-	audit convert crop-samples split verify-split validate-real-world \
+	audit convert crop-samples split verify-split validate-real-world synthetic \
 	train-detector train-bands train-color eval serve web
 
 # Create .venv from uv.lock (fails if the lockfile is out of date)
@@ -62,6 +62,12 @@ verify-split:
 # and that none of them is in train or val (docs/capture_guide.md).
 validate-real-world:
 	uv run python scripts/validate_real_world.py
+
+# Make synthetic training images from configs/synth.yaml into data/synthetic/,
+# and a preview into reports/synthetic_samples.png. COUNT=<n> and SEED=<n>
+# override the config. Synthetic images are for training only.
+synthetic:
+	uv run python scripts/make_synthetic.py $(if $(COUNT),--count $(COUNT)) $(if $(SEED),--seed $(SEED))
 
 # Reserved for later steps.
 train-detector train-bands train-color eval serve web:
