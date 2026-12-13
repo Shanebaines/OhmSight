@@ -1,0 +1,158 @@
+# Training on a free GPU: Google Colab or Kaggle
+
+Training on a laptop CPU is slow. On Windows, PyTorch from PyPI (what
+`uv.lock` installs) is a CPU-only build, so even an NVIDIA card is not used.
+On Linux, the same lock installs the CUDA build, so a free Colab or Kaggle
+notebook trains on its GPU with no change to the code.
+
+The plan for each session: get a GPU, clone the repository, install the
+`train` group, bring the data, run the `make` targets, and take the results
+home before the session ends.
+
+The training targets (`make train-detector`, `make train-bands`,
+`make train-color`) arrive in later steps; until then they print
+`not implemented yet`. Everything else here already works.
+
+## 1. Get a GPU
+
+- **Colab** (<https://colab.research.google.com>): New notebook, then
+  *Runtime > Change runtime type > T4 GPU*.
+- **Kaggle** (<https://www.kaggle.com/code>): New notebook, then in the
+  *Settings* panel set *Accelerator* to a GPU and turn *Internet* on (Kaggle
+  asks for a verified phone number for both).
+
+Free GPU time is limited, and the limits change. Check them on each site,
+and plan for a session that can end without warning.
+
+## 2. Clone and install
+
+In a notebook cell, `!` runs a shell command and `%cd` changes the folder for
+the cells that follow:
+
+```text
+!git clone https://github.com/Shanebaines/OhmSight.git
+%cd OhmSight
+!git checkout dev
+!pip install uv==0.13.15
+!make setup-train
+```
+
+`make setup-train` installs the exact versions in `uv.lock`, the `train`
+group included, into `.venv/` (with the Python version in `.python-version`,
+which uv downloads if the notebook lacks it). Do not run `make setup` afterwards: it installs only the
+default groups and removes the training libraries again.
+
+If the repository is private, Colab cannot clone it anonymously. Either
+clone with a GitHub fine-grained token that can only read this repository
+(paste it at the prompt, never into the notebook text), or upload a zip of
+the repository as with the data below.
+
+Check that the GPU is found:
+
+```text
+!uv run python -c "from ohmsight.train.common import select_device; print(select_device().summary())"
+```
+
+It prints `Device: cuda:0` with the GPU's name and memory, or the reason it
+fell back to the CPU.
+
+## 3. Bring the data
+
+`data/` is git-ignored, so the clone has only the committed parts:
+`data/splits/` (the split lists and the frozen test checksum) and the
+`data/real_world/` README. Bring a copy of the working data, never the
+original dataset folder.
+
+On your computer, zip what training needs from `data/`, for example in
+PowerShell (the zip holds `canonical/` and `manifest.csv` at its top):
+
+```powershell
+Compress-Archive -Path data\canonical, data\manifest.csv -DestinationPath ohmsight-data.zip
+```
+
+Synthetic images need no upload: `make synthetic` makes the same images from
+the same seed on the notebook.
+
+**Colab:** upload `ohmsight-data.zip` to Google Drive once, then in each
+session:
+
+```python
+from google.colab import drive
+
+drive.mount("/content/drive")
+```
+
+```text
+!unzip -q /content/drive/MyDrive/ohmsight-data.zip -d data
+!make verify-split
+```
+
+**Kaggle:** upload `ohmsight-data.zip` as a private dataset (*Datasets >
+New Dataset*) and add it to the notebook (*Add Input*). Kaggle unpacks the
+zip on upload and mounts it read-only, so copy its files into `data/`:
+
+```text
+!cp -r /kaggle/input/<your-dataset>/* data/
+!make verify-split
+```
+
+`make verify-split` checks that the test split is still the frozen one
+before anything trains.
+
+## 4. Train
+
+```text
+!make check-augmentation
+!make train-detector
+```
+
+`make check-augmentation` is a quick test that the setup works. Each
+training target writes its run to `runs/<name>/<time>/` (with the exact
+config and git commit), logs to MLflow in `mlruns/`, and saves weights to
+`models/`.
+
+## 5. Take the results home
+
+The notebook's disk is wiped when the session ends. Copy the results out
+first.
+
+**Colab**, to Drive:
+
+```text
+!mkdir -p /content/drive/MyDrive/ohmsight-results
+!cp -r runs mlruns models /content/drive/MyDrive/ohmsight-results/
+```
+
+or as a download:
+
+```text
+!zip -qr results.zip runs mlruns models
+```
+
+```python
+from google.colab import files
+
+files.download("results.zip")
+```
+
+**Kaggle:** copy the folders to `/kaggle/working/`, then *Save Version*; the
+files appear under the notebook's *Output*, ready to download.
+
+Unzip the results into your local clone. Small metric files and figures
+under `reports/` are committed; `runs/`, `mlruns/` and `models/` stay
+git-ignored.
+
+MLflow records each run's artifact folder as an absolute path on the
+notebook (under `/content/` or `/kaggle/`). Metrics and settings show
+anywhere, with
+`uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db`, but
+artifact links open only on the notebook. The same `config.yaml` and
+`run.json` are in each run's folder under `runs/`.
+
+## Good to know
+
+- Results on Colab and on your computer can differ slightly even with the
+  same seed: GPU and CPU arithmetic differ.
+- The trained models carry the Ultralytics AGPL-3.0 terms; see the license
+  section of the README.
+- Why training works this way: `docs/decisions/0014-training-infrastructure.md`.

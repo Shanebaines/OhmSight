@@ -1,0 +1,41 @@
+# Color-safe augmentation for training (ohmsight/train/augment.py).
+# Why these settings: docs/decisions/0013-color-safe-augmentation.md.
+# After changing them, run `make check-augmentation`: it applies every
+# augmentation at once and fails if a band color moves beyond its tolerance.
+#
+# Each <name>_p is the chance that the augmentation is applied to an image.
+# A range is [low, high]: each image draws its own value between the two.
+# A setting left out keeps its default (AugmentConfig); same values here.
+
+# Geometry: done as one warp, with the edges mirrored.
+rotation: [-10, 10]   # degrees
+rotation_p: 0.5
+scale: [0.9, 1.1]     # zoom; above 1 enlarges the content
+scale_p: 0.5
+perspective: 0.05     # largest corner move, as a share of the image size
+perspective_p: 0.3
+
+# Light. Brightening is kept small: it clips the bright channels of yellow,
+# orange and gold (and the shine on gold), which turns their hue.
+# The illumination cast works in CIELAB: lightness L is scaled, and (a, b)
+# moves by up to lab_ab_shift in any direction, a slight tint.
+lab_l_scale: [0.9, 1.05]
+lab_ab_shift: 1.5     # CIELAB units; limit 10
+lab_cast_p: 0.5
+brightness: [0.8, 1.05]
+brightness_p: 0.5
+contrast: [0.85, 1.1]
+contrast_p: 0.5
+# Hue jitter, as a share of the HSV hue circle. The project brief caps it at
+# 0.01 (3.6 degrees) and a larger value is refused. 0.005 leaves room for the
+# other augmentations: brown has little chroma, so its hue turns easily.
+hue_shift: 0.005
+hue_p: 0.5
+
+# Camera.
+blur_sigma: [0.3, 1.0]    # pixels
+blur_p: 0.3
+noise_sigma: [2.0, 6.0]   # on the 0-255 scale
+noise_p: 0.3
+jpeg_quality: [50, 95]
+jpeg_p: 0.3

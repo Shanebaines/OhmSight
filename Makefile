@@ -3,6 +3,7 @@
 # cmd.exe (Windows) or sh (Linux, macOS, Git Bash).
 
 .PHONY: setup lint format typecheck test \
+	setup-train check-augmentation \
 	audit convert crop-samples split verify-split validate-real-world synthetic \
 	train-detector train-bands train-color eval serve web
 
@@ -11,6 +12,12 @@
 setup:
 	uv sync --locked
 	uv run pre-commit install
+
+# Also install the training libraries (the train group: PyTorch, Ultralytics,
+# MLflow, ...). Run it instead of setup on a training machine; running setup
+# afterwards removes them again. GPU training on Colab or Kaggle: docs/colab.md.
+setup-train:
+	uv sync --locked --group train
 
 # Report lint problems and unformatted files; changes nothing.
 lint:
@@ -68,6 +75,12 @@ validate-real-world:
 # override the config. Synthetic images are for training only.
 synthetic:
 	uv run python scripts/make_synthetic.py $(if $(COUNT),--count $(COUNT)) $(if $(SEED),--seed $(SEED))
+
+# Apply every augmentation of configs/augment.yaml to band crops of all 12
+# colors and check that each color stays recognizable. Writes
+# reports/augmentation_check.png and reports/augmentation_check.md.
+check-augmentation:
+	uv run python scripts/check_augmentation.py
 
 # Reserved for later steps.
 train-detector train-bands train-color eval serve web:

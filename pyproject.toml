@@ -23,8 +23,19 @@ dev = [
     "ruff>=0.17.7",
     "types-pyyaml>=6.0.12.20261206",
 ]
-# Training stack (Ultralytics, PyTorch, ...) is added in the training steps.
-train = []
+# Training stack: `make setup-train` (uv sync --locked --group train).
+# On Windows, PyPI's torch wheels are CPU-only; GPU training: docs/colab.md.
+# No albumentations or kornia: docs/decisions/0013.
+train = [
+    "mlflow>=3.18.1",
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+    "pyyaml>=6.0.4",
+    "scikit-learn>=1.9.1",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+    "ultralytics>=8.4.236",
+]
 # FastAPI service dependencies are added in the serving step.
 serve = []
 # Dataset tools in scripts/ (audit, conversion). Installed by default, see
@@ -85,6 +96,12 @@ python_version = "3.11"
 files = ["ohmsight", "scripts"]
 strict = true
 warn_unreachable = true
+
+# The train group is optional: without it these imports are missing, and
+# mypy treats them as Any. With it, they are type-checked as usual.
+[[tool.mypy.overrides]]
+module = ["torch", "torch.*", "mlflow", "mlflow.*"]
+ignore_missing_imports = true
 
 # --- pytest + coverage -------------------------------------------------------
 [tool.pytest.ini_options]

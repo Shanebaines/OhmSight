@@ -22,6 +22,7 @@ Prerequisites: Python 3.11+, [uv](https://docs.astral.sh/uv/) and GNU Make.
 
 ```sh
 make setup      # create .venv from uv.lock and install the git hooks
+make setup-train  # also install the training libraries (PyTorch, Ultralytics, MLflow)
 make lint       # ruff lint and format check
 make format     # apply ruff fixes and formatting
 make typecheck  # mypy on the ohmsight package
@@ -51,7 +52,9 @@ _To be written._
 
 ## Training
 
-_To be written._
+_To be written._ Training needs the `train` dependency group
+(`make setup-train`). With no local GPU, train on a free Colab or Kaggle GPU:
+[docs/colab.md](docs/colab.md).
 
 ## Evaluation
 
