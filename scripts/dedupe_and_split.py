@@ -32,10 +32,15 @@ The steps:
 4. **Frozen test.** The first run freezes ``test.txt`` in ``test.sha256``.
    Later runs keep that list: new images that fall into a test group are
    excluded, and a changed list or a missing test image stops the run.
+5. **Leakage check.** Independently of how the split was made: no group,
+   photo group, session, value, file or near duplicate in two splits, and no
+   real-world test photo (``data/real_world/``) in train or val. If a check
+   fails, nothing is written.
 
 Run it with ``make split`` (``SEED=``, ``REFREEZE=1``); ``make verify-split``
 only checks the frozen list. Why it works this way:
-docs/decisions/0010-group-split-no-leakage.md.
+docs/decisions/0010-group-split-no-leakage.md and, for the real-world photos,
+docs/decisions/0011-real-world-test-set.md.
 """
 
 from __future__ import annotations
@@ -43,6 +48,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime
+import hashlib
 import io
 import os
 import random
@@ -56,7 +62,7 @@ from pathlib import Path, PurePosixPath
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from audit_data import LAYOUT_DIRS, SPLITS
+from audit_data import IMAGE_EXTENSIONS, LAYOUT_DIRS, SPLITS
 from convert_data import COLORS, MANIFEST_COLUMNS, REPO_ROOT, Task
 from ohmsight.splits import (
     FROZEN_FILE,
@@ -71,6 +77,10 @@ DEFAULT_CANONICAL = REPO_ROOT / "data" / "canonical"
 DEFAULT_SPLITS = REPO_ROOT / "data" / "splits"
 DEFAULT_REPORT = REPO_ROOT / "reports" / "split_report.md"
 DEFAULT_EXAMPLES = REPO_ROOT / "reports" / "dedupe_examples.png"
+DEFAULT_REAL_WORLD = REPO_ROOT / "data" / "real_world"
+# Every real-world test photo's name starts with this (docs/capture_guide.md).
+# Roboflow keeps the start of a name when it renames a file.
+REAL_WORLD_PREFIX = "rw_"
 
 # Bits (of 64) two pHashes may differ in for the images to be duplicates.
 # Chosen by looking at pairs around it: see the decision note and
@@ -627,6 +637,108 @@ def leakage_checks(items: Sequence[Item], threshold: int) -> list[Check]:
     return checks
 
 
+# --- Real-world test photos -------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RealPhoto:
+    """One photo of the real-world test set, which is never trained on."""
+
+    name: str
+    sha256: str
+    phash: int | None  # None if the image cannot be decoded
+    error: str = ""  # why it cannot be decoded
+
+
+def real_world_photos(folder: Path) -> list[RealPhoto]:
+    """Hash every image file directly in the real-world folder.
+
+    Args:
+        folder: Normally ``data/real_world``. A missing folder has no photos.
+
+    Returns:
+        The photos, sorted by name. A photo that cannot be decoded still has
+        its sha256, so a copy of it is still found.
+    """
+    if not folder.is_dir():
+        return []
+    photos = []
+    for path in sorted(folder.iterdir()):
+        if not (path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS):
+            continue
+        sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+        try:
+            photos.append(RealPhoto(path.name, sha256, hash_file(path)))
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as e:
+            photos.append(
+                RealPhoto(path.name, sha256, None, f"{type(e).__name__}: {e}")
+            )
+    return photos
+
+
+def real_world_leaks(
+    items: Iterable[Item], photos: Sequence[RealPhoto], threshold: int
+) -> list[str]:
+    """Find train and val images that are real-world test photos.
+
+    An image counts as one if it has a real-world photo's sha256, if its
+    original file name starts with ``rw_``, or if its pHash is at most
+    ``threshold`` bits from a real-world photo's: a resized or re-saved copy,
+    or another shot of the same scene.
+
+    Args:
+        items: Images with their splits; only train and val are checked.
+        photos: The real-world photos.
+        threshold: The duplicate threshold in bits.
+
+    Returns:
+        One sentence per train or val image that is a real-world photo.
+    """
+    by_sha256 = {photo.sha256: photo.name for photo in photos}
+    hashed = [(photo.phash, photo.name) for photo in photos if photo.phash is not None]
+    leaks = []
+    for item in items:
+        if item.split not in (TRAIN, VAL):
+            continue
+        path = item.row["original_path"]
+        where = f"{item.split} image `{item.image_id}` (`{path}`)"
+        if item.row["sha256"] in by_sha256:
+            leaks.append(
+                f"{where} is the real-world photo `{by_sha256[item.row['sha256']]}`"
+            )
+        elif PurePosixPath(path).name.lower().startswith(REAL_WORLD_PREFIX):
+            leaks.append(
+                f"{where} has a real-world photo's name (`{REAL_WORLD_PREFIX}`)"
+            )
+        else:
+            distance, name = min(
+                (((item.phash ^ value).bit_count(), name) for value, name in hashed),
+                default=(64, ""),
+            )
+            if distance <= threshold:
+                leaks.append(
+                    f"{where} is {distance} bits from the real-world photo `{name}`"
+                )
+    return leaks
+
+
+def real_world_check(
+    items: Sequence[Item], photos: Sequence[RealPhoto], threshold: int
+) -> Check:
+    """Check that no real-world test photo is in train or val."""
+    name = "no real-world test photo in train or val"
+    leaks = real_world_leaks(items, photos, threshold)
+    if leaks:
+        return Check(name, False, f"{len(leaks)} found: " + "; ".join(leaks[:5]))
+    return Check(
+        name,
+        True,
+        f"{len(photos)} real-world photos checked: no train or val image is one"
+        f" of them, a near duplicate (<= {threshold} bits) or named"
+        f" `{REAL_WORLD_PREFIX}...`",
+    )
+
+
 # --- Inputs -----------------------------------------------------------------------
 
 
@@ -909,7 +1021,8 @@ def render_report(
         "## Leakage check",
         "",
         "Run after the split, on the manifest's columns and the image hashes,"
-        " independently of how the split was made.",
+        " independently of how the split was made. The last check compares"
+        " train and val with the real-world test photos in `data/real_world/`.",
         "",
         "| Check | Result | Detail |",
         "|---|---|---|",
@@ -1133,7 +1246,10 @@ def split_folder(
     clusters = find_duplicates(items, args.threshold, set(frozen or ()))
     assign_groups(items, clusters)
     make_splits(items, args.seed, args.tries, frozen)
-    checks = leakage_checks(items, args.threshold)
+    checks = [
+        *leakage_checks(items, args.threshold),
+        real_world_check(items, real_world_photos(args.real_world), args.threshold),
+    ]
     failed = [check for check in checks if not check.passed]
     if failed:
         raise SplitError(
@@ -1161,6 +1277,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--splits", type=Path, default=DEFAULT_SPLITS)
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT)
     parser.add_argument("--examples", type=Path, default=DEFAULT_EXAMPLES)
+    parser.add_argument(
+        "--real-world",
+        type=Path,
+        default=DEFAULT_REAL_WORLD,
+        help="the real-world test photos, which must not be in train or val",
+    )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--threshold", type=int, default=THRESHOLD)
     parser.add_argument("--tries", type=int, default=TRIES)

@@ -15,6 +15,9 @@
 #    frozen test checksum are small text files, and committing
 #    them is what keeps the test split frozen
 #    (docs/decisions/0010-group-split-no-leakage.md).
+#    data/real_world/ holds the real-world test photos and their
+#    labels: only its README and labels.csv.template are committed
+#    (docs/decisions/0011-real-world-test-set.md).
 #    models/demo/ is reserved for the one small model the demo
 #    app will ship (pre-commit blocks files over 5 MB).
 #    "/" anchors these to the repo root, so code folders with the
@@ -24,6 +27,10 @@
 !/data/.gitkeep
 !/data/splits/
 /data/splits/*.tmp
+!/data/real_world/
+/data/real_world/*
+!/data/real_world/README.md
+!/data/real_world/labels.csv.template
 /models/*
 !/models/.gitkeep
 !/models/demo/

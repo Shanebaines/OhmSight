@@ -3,7 +3,8 @@
 # cmd.exe (Windows) or sh (Linux, macOS, Git Bash).
 
 .PHONY: setup lint format typecheck test \
-	audit convert crop-samples split verify-split train-detector train-bands train-color eval serve web
+	audit convert crop-samples split verify-split validate-real-world \
+	train-detector train-bands train-color eval serve web
 
 # Create .venv from uv.lock (fails if the lockfile is out of date)
 # and install the git pre-commit hook.
@@ -56,6 +57,11 @@ split:
 # Check that data/splits/test.txt still matches data/splits/test.sha256.
 verify-split:
 	uv run python scripts/dedupe_and_split.py --verify
+
+# Check the real-world test photos in data/real_world/ against labels.csv,
+# and that none of them is in train or val (docs/capture_guide.md).
+validate-real-world:
+	uv run python scripts/validate_real_world.py
 
 # Reserved for later steps.
 train-detector train-bands train-color eval serve web:

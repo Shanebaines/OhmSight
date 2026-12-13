@@ -4,7 +4,7 @@ Made by `scripts/dedupe_and_split.py` from `data/manifest.csv` with seed 0, dupl
 
 ## Leakage check
 
-Run after the split, on the manifest's columns and the image hashes, independently of how the split was made.
+Run after the split, on the manifest's columns and the image hashes, independently of how the split was made. The last check compares train and val with the real-world test photos in `data/real_world/`.
 
 | Check | Result | Detail |
 |---|---|---|
@@ -14,6 +14,7 @@ Run after the split, on the manifest's columns and the image hashes, independent
 | no resistor value (per source) in two splits | passed | 0 checked, each in one split |
 | no identical file in two splits | passed | 460 checked, each in one split |
 | no near duplicate (<= 8 bits) in two splits | passed | closest pair in different splits: 10 bits apart |
+| no real-world test photo in train or val | passed | 0 real-world photos checked: no train or val image is one of them, a near duplicate (<= 8 bits) or named `rw_...` |
 
 Frozen test split: verified unchanged; `test.sha256` is `a1abf805d06ba42807d1274498e431fbb9fce0664f3bce0b3980a7b1f2dd643f`.
 

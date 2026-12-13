@@ -396,6 +396,7 @@ class Dataset:
         self.splits = root / "splits"
         self.report = root / "split_report.md"
         self.examples = root / "dedupe_examples.png"
+        self.real_world = root / "real_world"
         self.rows: list[dict[str, str]] = []
         self.images: dict[str, Image.Image] = {}
 
@@ -427,7 +428,8 @@ class Dataset:
             [
                 *("--manifest", str(self.manifest), "--canonical", str(self.canonical)),
                 *("--splits", str(self.splits), "--report", str(self.report)),
-                *("--examples", str(self.examples), "--tries", "50", *extra),
+                *("--examples", str(self.examples), "--tries", "50"),
+                *("--real-world", str(self.real_world), *extra),
             ]
         )
 
@@ -487,7 +489,11 @@ def test_main_dedupes_splits_and_reports(dataset, capsys):
     assert all(ids == sorted(ids) for ids in lists.values())
     assert frozen_splits.verify_frozen_test(dataset.splits) == lists[ds.TEST]
     report = dataset.report.read_text(encoding="utf-8")
-    assert "**FAILED**" not in report and report.count("| passed |") == 6
+    assert "**FAILED**" not in report and report.count("| passed |") == 7
+    assert (
+        "| no real-world test photo in train or val | passed | 0 real-world photos"
+        " checked:" in report
+    )
     assert "| removed as exact duplicates | 1 |" in report
     assert "| removed as near duplicates | 1 |" in report
     assert "| Color | train | val | test |" in report
@@ -602,6 +608,29 @@ def test_a_leaking_split_writes_nothing(dataset, monkeypatch, capsys):
     assert not dataset.splits.exists() and not dataset.report.exists()
 
 
+def test_split_refuses_a_real_world_photo_in_train_or_val(dataset, capsys):
+    assert dataset.run() == 0
+    dataset.real_world.mkdir()
+    tested = ds.image_file(dataset.canonical, dataset.split_ids(ds.TEST)[0])
+    (dataset.real_world / "rw_1K_5_day_phone_01.png").write_bytes(tested.read_bytes())
+    assert dataset.run() == 0  # a real-world photo in test is not training
+    assert "| 1 real-world photos checked:" in dataset.report.read_text("utf-8")
+    before = dataset.outputs()
+    trained = dataset.split_ids(ds.TRAIN)[0]
+    original = dataset.manifest_rows()[trained]["original_path"]
+    copy = ds.image_file(dataset.canonical, trained).read_bytes()
+    (dataset.real_world / "rw_4K7_5_day_phone_01.png").write_bytes(copy)
+    capsys.readouterr()
+    assert dataset.run() == 1
+    err = capsys.readouterr().err
+    assert "LEAKAGE CHECK FAILED, nothing written" in err
+    assert (
+        f"no real-world test photo in train or val: 1 found: train image `{trained}`"
+        f" (`{original}`) is the real-world photo `rw_4K7_5_day_phone_01.png`" in err
+    )
+    assert dataset.outputs() == before
+
+
 def _no_manifest(data: Dataset) -> None:
     data.manifest.unlink()
 
@@ -706,3 +735,59 @@ def test_example_pairs_show_both_sides_of_the_threshold():
     assert ds.example_pairs(items, THRESHOLD, count=2) == [(2, 0, 1), (10, 0, 2)]
     assert ds.example_pairs(items, THRESHOLD, count=4) == [(2, 0, 1), (10, 0, 2)]
     assert ds.draw_examples(items, [], Path("unused"), THRESHOLD).height > 0
+
+
+# --- Real-world test photos -------------------------------------------------------
+
+
+def test_real_world_photos_hashes_the_images_directly_in_the_folder(tmp_path):
+    assert ds.real_world_photos(tmp_path / "missing") == []
+    blocky(1).save(tmp_path / "rw_b.jpg")
+    (tmp_path / "rw_a.jpg").write_bytes(b"not an image")
+    (tmp_path / "labels.csv").write_text("filename\n", encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    blocky(2).save(tmp_path / "sub" / "rw_c.jpg")
+    broken, photo = ds.real_world_photos(tmp_path)
+    assert (broken.name, broken.phash) == ("rw_a.jpg", None)
+    assert broken.sha256 == hashlib.sha256(b"not an image").hexdigest()
+    assert broken.error.startswith("UnidentifiedImageError: cannot identify")
+    sha = hashlib.sha256((tmp_path / "rw_b.jpg").read_bytes()).hexdigest()
+    assert photo == ds.RealPhoto("rw_b.jpg", sha, ds.hash_file(tmp_path / "rw_b.jpg"))
+
+
+def test_real_world_leaks_finds_copies_rw_names_and_near_duplicates():
+    photos = [
+        ds.RealPhoto("rw_one.jpg", "sha-one", far(1)),
+        ds.RealPhoto("rw_two.jpg", "sha-two", None, "OSError: truncated"),
+    ]
+    items = [
+        make_item("copy", far(5), sha256="sha-one"),
+        make_item("broken-copy", far(6), sha256="sha-two"),
+        make_item("renamed", far(7), original_path="src/RW_4K7_5_jpg.rf.0a1b.jpg"),
+        make_item("near", far(1) ^ 0b1111_1111),  # 8 bits from rw_one.jpg
+        make_item("far", far(1) ^ 0b1_1111_1111),  # 9 bits: a different photo
+        make_item("in-test", far(1), sha256="sha-one"),
+        make_item("removed", far(1), sha256="sha-one"),
+    ]
+    splits = [ds.TRAIN, ds.VAL, ds.TRAIN, ds.VAL, ds.TRAIN, ds.TEST, ds.REMOVED]
+    for item, split in zip(items, splits, strict=True):
+        item.split = split
+    renamed = (
+        "train image `renamed` (`src/RW_4K7_5_jpg.rf.0a1b.jpg`) has a real-world"
+        " photo's name (`rw_`)"
+    )
+    assert ds.real_world_leaks(items, photos, THRESHOLD) == [
+        "train image `copy` (`src/copy.jpg`) is the real-world photo `rw_one.jpg`",
+        "val image `broken-copy` (`src/broken-copy.jpg`) is the real-world photo"
+        " `rw_two.jpg`",
+        renamed,
+        "val image `near` (`src/near.jpg`) is 8 bits from the real-world photo"
+        " `rw_one.jpg`",
+    ]
+    assert ds.real_world_leaks(items, [], THRESHOLD) == [renamed]
+    check = ds.real_world_check(items, photos, THRESHOLD)
+    assert (check.name, check.passed) == (
+        "no real-world test photo in train or val",
+        False,
+    )
+    assert check.detail.startswith("4 found: train image `copy`")
