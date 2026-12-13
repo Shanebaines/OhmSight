@@ -442,8 +442,8 @@ def test_mlflow_run_logs_config_commit_and_metrics(tmp_path, monkeypatch):
     assert first["tags"]["git_commit"] == recorded["git_commit"]
     assert first["tags"]["git_dirty"] == str(recorded["git_dirty"])
     assert first["tags"]["run_dir"] == str(run_dir)
-    assert first["params"]["inner.layers"] == [1, 2]
-    assert first["params"]["name"] == "run"
+    assert first["params"]["config.inner.layers"] == [1, 2]
+    assert first["params"]["config.name"] == "run"
     assert first["artifacts"] == ["config.yaml", "run.json"]
     assert first["metrics"] == [({"val_loss": 1.0}, 2)]
     assert fake.runs[1]["experiment"] == "0"  # the experiment is reused
@@ -478,8 +478,8 @@ def test_mlflow_run_with_real_mlflow(tmp_path):
         logged = client.get_run(run.info.run_id)
     finally:
         mlflow.set_tracking_uri(previous)
-    assert logged.data.params["epochs"] == "2"
-    assert logged.data.params["inner.rate"] == "0.1"
+    assert logged.data.params["config.epochs"] == "2"
+    assert logged.data.params["config.inner.rate"] == "0.1"
     assert logged.data.metrics["accuracy"] == 0.5
     assert logged.data.tags["git_commit"] == git_state().commit
     artifacts = {item.path for item in client.list_artifacts(run.info.run_id)}

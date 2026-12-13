@@ -9,9 +9,8 @@ The plan for each session: get a GPU, clone the repository, install the
 `train` group, bring the data, run the `make` targets, and take the results
 home before the session ends.
 
-The training targets (`make train-detector`, `make train-bands`,
-`make train-color`) arrive in later steps; until then they print
-`not implemented yet`. Everything else here already works.
+`make train-detector` works now; `make train-bands` and `make train-color`
+arrive in later steps, and until then they print `not implemented yet`.
 
 ## 1. Get a GPU
 
@@ -108,8 +107,20 @@ before anything trains.
 
 `make check-augmentation` is a quick test that the setup works. Each
 training target writes its run to `runs/<name>/<time>/` (with the exact
-config and git commit), logs to MLflow in `mlruns/`, and saves weights to
-`models/`.
+config and git commit) and logs to MLflow in `mlruns/`. Starting weights
+are downloaded to `models/pretrained/`.
+
+`make train-detector` ends by printing where its best weights are,
+`runs/detector/<time>/weights/best.pt`, and the command that scores them on
+the val split:
+
+```text
+!make eval-detector WEIGHTS=runs/detector/<time>/weights/best.pt
+```
+
+It writes `reports/detector_metrics.json`, `reports/detector_pr_curve.png`
+and `reports/detector_samples.png`. Add `SPLIT=test` only once, for the final
+model: the test split is never used to choose anything.
 
 ## 5. Take the results home
 
@@ -120,13 +131,13 @@ first.
 
 ```text
 !mkdir -p /content/drive/MyDrive/ohmsight-results
-!cp -r runs mlruns models /content/drive/MyDrive/ohmsight-results/
+!cp -r runs mlruns models reports /content/drive/MyDrive/ohmsight-results/
 ```
 
 or as a download:
 
 ```text
-!zip -qr results.zip runs mlruns models
+!zip -qr results.zip runs mlruns models reports
 ```
 
 ```python
@@ -156,3 +167,4 @@ artifact links open only on the notebook. The same `config.yaml` and
 - The trained models carry the Ultralytics AGPL-3.0 terms; see the license
   section of the README.
 - Why training works this way: `docs/decisions/0014-training-infrastructure.md`.
+- Why the detector trains this way: `docs/decisions/0015-resistor-detector.md`.

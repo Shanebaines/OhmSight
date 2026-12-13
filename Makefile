@@ -3,7 +3,7 @@
 # cmd.exe (Windows) or sh (Linux, macOS, Git Bash).
 
 .PHONY: setup lint format typecheck test \
-	setup-train check-augmentation \
+	setup-train check-augmentation eval-detector \
 	audit convert crop-samples split verify-split validate-real-world synthetic \
 	train-detector train-bands train-color eval serve web
 
@@ -82,6 +82,20 @@ synthetic:
 check-augmentation:
 	uv run python scripts/check_augmentation.py
 
+# Train the resistor detector (configs/detector.yaml): YOLO11 on the canonical
+# detection data, into runs/detector/<UTC time>/. Needs `make setup-train`.
+# EPOCHS=<n> and DEVICE=cpu|cuda|mps override the config; a smoke test:
+# make train-detector EPOCHS=1 DEVICE=cpu. GPU on Colab: docs/colab.md.
+train-detector:
+	uv run python -m ohmsight.train.detector $(if $(EPOCHS),--epochs $(EPOCHS)) $(if $(DEVICE),--device $(DEVICE))
+
+# Evaluate detector weights on val: make eval-detector WEIGHTS=<best.pt>.
+# SPLIT=test evaluates on the frozen test split: once, for the final model.
+# Writes reports/detector_metrics.json, detector_pr_curve.png and
+# detector_samples.png.
+eval-detector:
+	uv run python scripts/eval_detector.py --weights "$(WEIGHTS)" $(if $(SPLIT),--split $(SPLIT))
+
 # Reserved for later steps.
-train-detector train-bands train-color eval serve web:
+train-bands train-color eval serve web:
 	@echo $@: not implemented yet

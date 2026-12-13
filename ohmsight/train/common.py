@@ -447,6 +447,10 @@ def make_run_dir(
 # --- MLflow ---------------------------------------------------------------------------
 
 
+PARAM_PREFIX: Final = "config."
+"""Prefix of the MLflow params ``mlflow_run`` logs from the config."""
+
+
 def tracking_uri(root: Path = MLRUNS_DIR) -> str:
     """Return the MLflow tracking URI of the local store in ``root``."""
     return "sqlite:///" + (root.resolve() / "mlflow.db").as_posix()
@@ -463,8 +467,10 @@ def mlflow_run(
     """Start an MLflow run in the local store and log what the run uses.
 
     The run is named after ``run_dir`` and gets: every setting as a param
-    (nested ones as ``outer.inner``), the git commit from ``run.json`` as
-    tags, and ``config.yaml`` and ``run.json`` from ``run_dir`` as artifacts. Inside the
+    named ``config.<setting>`` (nested ones as ``config.outer.inner``), the git
+    commit from ``run.json`` as tags, and ``config.yaml`` and ``run.json``
+    from ``run_dir`` as artifacts. A library that logs into the same run
+    (Ultralytics does) keeps its own param names, which never clash. Inside the
     ``with`` block, log with ``log_metrics`` or MLflow's own functions. The
     run ends when the block ends, as failed if it raised.
 
@@ -505,7 +511,7 @@ def mlflow_run(
     with mlflow.start_run(
         experiment_id=experiment_id, run_name=run_dir.name, tags=tags
     ) as run:
-        mlflow.log_params(flatten(config_dict(config)))
+        mlflow.log_params(flatten(config_dict(config), PARAM_PREFIX))
         for record in ("config.yaml", "run.json"):
             mlflow.log_artifact(str(run_dir / record))
         yield run
