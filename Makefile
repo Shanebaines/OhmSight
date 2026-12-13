@@ -3,7 +3,7 @@
 # cmd.exe (Windows) or sh (Linux, macOS, Git Bash).
 
 .PHONY: setup lint format typecheck test \
-	audit train-detector train-bands train-color eval serve web
+	audit convert crop-samples train-detector train-bands train-color eval serve web
 
 # Create .venv from uv.lock (fails if the lockfile is out of date)
 # and install the git pre-commit hook.
@@ -31,6 +31,18 @@ test:
 # OHMSIGHT_SRC. Writes data/manifest_raw.csv and reports/data_audit.md.
 audit:
 	uv run python scripts/audit_data.py $(if $(SRC),--src "$(SRC)")
+
+# Convert the datasets to the unified labels in configs/label_map.yaml:
+# make convert SRC=<folder> (or set OHMSIGHT_SRC). Writes data/canonical/,
+# data/manifest.csv, reports/conversion_summary.md and DATA_LICENSES.md.
+# Add DRY_RUN=1 to print what would change and write nothing.
+convert:
+	uv run python scripts/convert_data.py $(if $(SRC),--src "$(SRC)") $(if $(DRY_RUN),--dry-run)
+
+# Draw 12 random crops with their labels into reports/crop_samples.png.
+# TASK=color (default), detection or band.
+crop-samples:
+	uv run python scripts/crop_samples.py $(if $(TASK),--task $(TASK))
 
 # Reserved for later steps.
 train-detector train-bands train-color eval serve web:

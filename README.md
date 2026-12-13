@@ -75,3 +75,6 @@ licensed under **AGPL-3.0**. If you distribute OhmSight together with
 Ultralytics or its trained models, or run it as a network service, the
 AGPL-3.0 terms apply to that combined work. Read them before you do either.
 The decoder in `ohmsight/decode/` does not depend on Ultralytics.
+
+The training data has its own licenses and required credits; see
+[DATA_LICENSES.md](DATA_LICENSES.md).
