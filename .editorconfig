@@ -20,7 +20,7 @@ trim_trailing_whitespace = false
 indent_style = tab
 
 # Original dataset: never modified (CLAUDE.md), so editors leave it as is.
-[{4-band,5-band,train}/**]
+[{Datasets,train}/**]
 insert_final_newline = unset
 trim_trailing_whitespace = unset
 indent_size = unset

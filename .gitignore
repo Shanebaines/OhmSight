@@ -28,8 +28,8 @@ mlruns/
 # -------------------------------------------------------------
 # 2. Image and video data
 #    Ignored by extension, not by folder: the label files in the
-#    original dataset (4-band/4-band.json, 5-band/5-band.json)
-#    stay committed, and new photo folders are ignored anywhere.
+#    original datasets (the JSON files under Datasets/) stay
+#    committed, and new photo folders are ignored anywhere.
 # -------------------------------------------------------------
 *.jpg
 *.jpeg

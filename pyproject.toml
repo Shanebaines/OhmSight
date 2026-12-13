@@ -21,11 +21,21 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.7",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 # Training stack (Ultralytics, PyTorch, ...) is added in the training steps.
 train = []
 # FastAPI service dependencies are added in the serving step.
 serve = []
+# Dataset tools in scripts/ (audit, conversion). Installed by default, see
+# [tool.uv] below and docs/decisions/0008.
+data = [
+    "pyyaml>=6.0.4",
+]
+
+[tool.uv]
+# `uv sync` (make setup, CI) installs these groups; train and serve are opt-in.
+default-groups = ["dev", "data"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -41,6 +51,8 @@ packages = ["ohmsight"]
 [tool.ruff]
 line-length = 88
 target-version = "py311"
+# First-party code: the package, and scripts/ that tests import directly.
+src = [".", "scripts"]
 
 [tool.ruff.lint]
 select = [
@@ -64,19 +76,21 @@ allowed-confusables = ["×"]
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-# Test names explain themselves; docstrings are required in ohmsight/ only.
+# Test names explain themselves; docstrings are required in ohmsight/ and scripts/.
 "tests/**" = ["D"]
 
-# --- mypy: strict on the package, tests are not type-checked ---------------
+# --- mypy: strict on the package and scripts; tests are not type-checked ---
 [tool.mypy]
 python_version = "3.11"
-files = ["ohmsight"]
+files = ["ohmsight", "scripts"]
 strict = true
 warn_unreachable = true
 
 # --- pytest + coverage -------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Lets tests/scripts/ import the scripts (they are not part of the package).
+pythonpath = ["scripts"]
 addopts = [
     "-ra",
     "--strict-markers",

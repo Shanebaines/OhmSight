@@ -2,8 +2,8 @@
 # Run them on all files with: uv run pre-commit run --all-files
 # Keep the ruff rev equal to the ruff version in uv.lock (docs/decisions/0002).
 
-# Original dataset folders are never modified (CLAUDE.md).
-exclude: ^(4-band|5-band|train)/
+# Original dataset folders are never modified (CLAUDE.md), so the hooks skip them.
+exclude: ^(Datasets|train)/
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks

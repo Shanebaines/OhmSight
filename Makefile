@@ -27,6 +27,11 @@ typecheck:
 test:
 	uv run pytest
 
+# Audit the raw datasets (read only): make audit SRC=<folder>, or set
+# OHMSIGHT_SRC. Writes data/manifest_raw.csv and reports/data_audit.md.
+audit:
+	uv run python scripts/audit_data.py $(if $(SRC),--src "$(SRC)")
+
 # Reserved for later steps.
-audit train-detector train-bands train-color eval serve web:
+train-detector train-bands train-color eval serve web:
 	@echo $@: not implemented yet
