@@ -3,7 +3,8 @@
 # cmd.exe (Windows) or sh (Linux, macOS, Git Bash).
 
 .PHONY: setup lint format typecheck test \
-	audit train-detector train-bands train-color eval serve web
+	audit convert crop-samples split verify-split validate-real-world \
+	train-detector train-bands train-color eval serve web
 
 # Create .venv from uv.lock (fails if the lockfile is out of date)
 # and install the git pre-commit hook.
@@ -27,6 +28,41 @@ typecheck:
 test:
 	uv run pytest
 
+# Audit the raw datasets (read only): make audit SRC=<folder>, or set
+# OHMSIGHT_SRC. Writes data/manifest_raw.csv and reports/data_audit.md.
+audit:
+	uv run python scripts/audit_data.py $(if $(SRC),--src "$(SRC)")
+
+# Convert the datasets to the unified labels in configs/label_map.yaml:
+# make convert SRC=<folder> (or set OHMSIGHT_SRC). Writes data/canonical/,
+# data/manifest.csv, reports/conversion_summary.md and DATA_LICENSES.md.
+# Add DRY_RUN=1 to print what would change and write nothing.
+convert:
+	uv run python scripts/convert_data.py $(if $(SRC),--src "$(SRC)") $(if $(DRY_RUN),--dry-run)
+
+# Draw 12 random crops with their labels into reports/crop_samples.png.
+# TASK=color (default), detection or band.
+crop-samples:
+	uv run python scripts/crop_samples.py $(if $(TASK),--task $(TASK))
+
+# Remove duplicates, group related images and split them about 70/15/15
+# without leakage. Writes data/splits/, the split columns of
+# data/manifest.csv, reports/split_report.md and reports/dedupe_examples.png.
+# The first run freezes the test split; later runs keep it, or stop if it
+# changed. SEED=<n> picks another split. REFREEZE=1 chooses and freezes a new
+# test split: only while no model has been tuned or evaluated on the old one.
+split:
+	uv run python scripts/dedupe_and_split.py $(if $(SEED),--seed $(SEED)) $(if $(REFREEZE),--refreeze)
+
+# Check that data/splits/test.txt still matches data/splits/test.sha256.
+verify-split:
+	uv run python scripts/dedupe_and_split.py --verify
+
+# Check the real-world test photos in data/real_world/ against labels.csv,
+# and that none of them is in train or val (docs/capture_guide.md).
+validate-real-world:
+	uv run python scripts/validate_real_world.py
+
 # Reserved for later steps.
-audit train-detector train-bands train-color eval serve web:
+train-detector train-bands train-color eval serve web:
 	@echo $@: not implemented yet

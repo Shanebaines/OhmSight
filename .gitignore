@@ -11,6 +11,13 @@
 #    data/   working copies of the dataset
 #    models/ trained weights
 #    Each folder stays in git through its .gitkeep file.
+#    data/splits/ is the exception: the split lists and the
+#    frozen test checksum are small text files, and committing
+#    them is what keeps the test split frozen
+#    (docs/decisions/0010-group-split-no-leakage.md).
+#    data/real_world/ holds the real-world test photos and their
+#    labels: only its README and labels.csv.template are committed
+#    (docs/decisions/0011-real-world-test-set.md).
 #    models/demo/ is reserved for the one small model the demo
 #    app will ship (pre-commit blocks files over 5 MB).
 #    "/" anchors these to the repo root, so code folders with the
@@ -18,6 +25,12 @@
 # -------------------------------------------------------------
 /data/*
 !/data/.gitkeep
+!/data/splits/
+/data/splits/*.tmp
+!/data/real_world/
+/data/real_world/*
+!/data/real_world/README.md
+!/data/real_world/labels.csv.template
 /models/*
 !/models/.gitkeep
 !/models/demo/
@@ -28,8 +41,8 @@ mlruns/
 # -------------------------------------------------------------
 # 2. Image and video data
 #    Ignored by extension, not by folder: the label files in the
-#    original dataset (4-band/4-band.json, 5-band/5-band.json)
-#    stay committed, and new photo folders are ignored anywhere.
+#    original datasets (the JSON files under Datasets/) stay
+#    committed, and new photo folders are ignored anywhere.
 # -------------------------------------------------------------
 *.jpg
 *.jpeg
@@ -103,6 +116,7 @@ venv/
 .hypothesis/
 .coverage
 .coverage.*
+coverage.xml
 htmlcov/
 .ipynb_checkpoints/
 

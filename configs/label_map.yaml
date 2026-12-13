@@ -1,0 +1,93 @@
+# OhmSight label map: how each source's labels become the unified scheme.
+#
+# scripts/convert_data.py reads this file. After editing it, preview with
+#   make convert SRC=Datasets DRY_RUN=1
+# then convert with `make convert SRC=Datasets`. That also regenerates
+# DATA_LICENSES.md from the `sources` below. Why it works this way:
+# docs/decisions/0009-canonical-dataset.md.
+#
+# The unified scheme is fixed in the code (scripts/convert_data.py):
+#   detector  class 0: resistor
+#   band      class 0: band
+#   colors    one folder each: black brown red orange yellow green blue
+#             violet grey white gold silver (the order of ohmsight.decode.Color)
+#
+# A class name maps to one of these targets:
+#   resistor           a box for the detector
+#   band               a band box whose color is not known
+#   black ... silver   a band box of that color; it is also cut out as a crop
+#   ignore             drop the object but keep the image, so other parts
+#                      (capacitors, diodes) stay in it as hard negatives
+# Names match without case or surrounding spaces. An object whose class is
+# not mapped here keeps its whole image out of the outputs, so nothing is
+# guessed; reports/conversion_summary.md lists those images.
+
+# Used by every source. A source's own `classes` add to these or override them.
+classes:
+  resistor: resistor
+  band: band
+  black: black
+  brown: brown
+  red: red
+  orange: orange
+  yellow: yellow
+  green: green
+  blue: blue
+  violet: violet
+  grey: grey
+  white: white
+  gold: gold
+  silver: silver
+  gray: grey      # US spelling
+  purple: violet
+  golden: gold
+
+# One entry per source dataset, named as reports/data_audit.md names it: the
+# top-level folder, or the folder's own name for an export whose train/,
+# valid/ and test/ folders sit at the top.
+#
+#   title, author, url  who made the data and where it came from
+#   license             as the source states it, such as "CC BY 4.0"
+#   attribution         the credit the license requires, in words
+#   empty_images        what an image labelled with zero objects means:
+#                       negative (no resistor: a detector negative) or skip
+#   exclude             paths inside the source to leave out (patterns such
+#                       as "4B-23R-T5/*"); say why in a comment
+#   classes             source class name -> target, as above
+#
+# Write UNKNOWN for anything not known. A source whose license is UNKNOWN,
+# or that is missing here, is left out of every output until it is known.
+sources:
+  Datasets:
+    title: Resistor photos with boxes (Roboflow COCO export)
+    author: UNKNOWN  # the export names no workspace or project
+    license: CC BY 4.0  # "licenses" in each _annotations.coco.json
+    url: UNKNOWN  # the export's info.url is ".../object-detection/undefined"
+    attribution: >-
+      Name the author and the source, link the license
+      (https://creativecommons.org/licenses/by/4.0/) and say that the labels
+      were converted to the OhmSight scheme.
+    # 156 images have no boxes; 3 of 3 opened show capacitors, no resistor.
+    empty_images: negative
+    classes:
+      "100k": ignore  # Roboflow's parent category; no box uses it
+
+  4-band:
+    title: 4-band resistor photos, one folder per value
+    author: UNKNOWN
+    license: UNKNOWN
+    url: UNKNOWN
+    attribution: UNKNOWN
+    # Band colors come from each folder's value through the color code, not
+    # from 4-band.json, whose row "1" starts with black (see data_audit.md).
+    exclude:
+      # 23 ohms is in no E series, and a photo looked like 22 ohms (red red
+      # black gold). Left out until the student checks the folder.
+      - "4B-23R-T5/*"
+
+  5-band:
+    title: 5-band resistor photos, one folder per value
+    author: UNKNOWN
+    license: UNKNOWN
+    url: UNKNOWN
+    attribution: UNKNOWN

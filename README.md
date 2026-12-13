@@ -1,5 +1,7 @@
 # OhmSight
 
+[![CI](https://github.com/Shanebaines/OhmSight/actions/workflows/ci.yml/badge.svg)](https://github.com/Shanebaines/OhmSight/actions/workflows/ci.yml)
+
 OhmSight reads the color bands on a resistor from a photo or webcam frame and
 tells you its value. It works as a cascade, so each stage can be tested on its
 own: a detector finds the resistor, a band model locates and classifies each
@@ -25,6 +27,9 @@ make format     # apply ruff fixes and formatting
 make typecheck  # mypy on the ohmsight package
 make test       # pytest with coverage
 ```
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same
+checks on Python 3.11 and 3.12 for every push and pull request.
 
 ## Project layout
 
@@ -70,3 +75,6 @@ licensed under **AGPL-3.0**. If you distribute OhmSight together with
 Ultralytics or its trained models, or run it as a network service, the
 AGPL-3.0 terms apply to that combined work. Read them before you do either.
 The decoder in `ohmsight/decode/` does not depend on Ultralytics.
+
+The training data has its own licenses and required credits; see
+[DATA_LICENSES.md](DATA_LICENSES.md).

@@ -1,0 +1,4 @@
+# The split lists are checked byte for byte against data/splits/test.sha256,
+# so git must never change their line endings (core.autocrlf would turn LF
+# into CRLF on Windows checkouts and break the frozen test check).
+/data/splits/** -text
