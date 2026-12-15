@@ -100,7 +100,10 @@ warn_unreachable = true
 # The train group is optional: without it these imports are missing, and
 # mypy treats them as Any. With it, they are type-checked as usual.
 [[tool.mypy.overrides]]
-module = ["torch", "torch.*", "mlflow", "mlflow.*", "ultralytics", "ultralytics.*"]
+module = [
+    "torch", "torch.*", "torchvision", "torchvision.*",
+    "mlflow", "mlflow.*", "ultralytics", "ultralytics.*",
+]
 ignore_missing_imports = true
 
 # --- pytest + coverage -------------------------------------------------------

@@ -102,12 +102,19 @@ class BandCropError(RuntimeError):
     """The crops cannot be made; the message says why."""
 
 
-def prepare(out: Path) -> None:
+def prepare(
+    out: Path, text: str = MARKER_TEXT, outputs: Sequence[str] = OUTPUTS
+) -> None:
     """Make ``out`` ready: create it, or clear what an earlier run wrote.
 
+    Args:
+        out: The derived-data folder.
+        text: What its ``DERIVED.md`` says.
+        outputs: The folders and files a run writes there, cleared first.
+
     Raises:
-        BandCropError: If ``out`` exists, is not empty and was not made by
-            this script.
+        BandCropError: If ``out`` exists, is not empty and has no
+            ``DERIVED.md``, so a derived-data script did not make it.
     """
     if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():
         raise BandCropError(
@@ -115,10 +122,12 @@ def prepare(out: Path) -> None:
             " so this script did not make it. Choose an empty folder."
         )
     out.mkdir(parents=True, exist_ok=True)
-    (out / MARKER).write_text(MARKER_TEXT, encoding="utf-8")
-    for name in OUTPUTS:
+    (out / MARKER).write_text(text, encoding="utf-8")
+    for name in outputs:
         if (out / name).is_dir():
             shutil.rmtree(out / name)
+        elif (out / name).is_file():
+            (out / name).unlink()
 
 
 def _png(image: Image.Image) -> bytes:

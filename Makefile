@@ -4,6 +4,7 @@
 
 .PHONY: setup lint format typecheck test \
 	setup-train check-augmentation eval-detector band-crops eval-bands \
+	color-crops eval-color \
 	audit convert crop-samples split verify-split validate-real-world synthetic \
 	train-detector train-bands train-color eval serve web
 
@@ -117,6 +118,30 @@ train-bands:
 eval-bands:
 	uv run python scripts/eval_bands.py --weights "$(WEIGHTS)" $(if $(SPLIT),--split $(SPLIT)) $(if $(DATA),--data $(DATA)) $(if $(THRESHOLD),--score-threshold $(THRESHOLD))
 
+# Cut one 64 x 64 crop per band for the color classifiers into
+# data/derived/colors/ (derived data, rewritten each run): synthetic bands,
+# and real bands with colors in data/band_labels/colors.csv. Needs
+# `make band-crops`.
+color-crops:
+	uv run python scripts/make_color_crops.py
+
+# Train the CNN color classifier (configs/color.yaml) into
+# runs/color/<UTC time>/, with its temperature fitted on val. Needs
+# `make setup-train` and `make color-crops`. EPOCHS=<n>, DEVICE=cpu|cuda|mps
+# and WB=none|gray_world override the config; a smoke test:
+# make train-color EPOCHS=1 DEVICE=cpu.
+train-color:
+	uv run python -m ohmsight.train.color $(if $(EPOCHS),--epochs $(EPOCHS)) $(if $(DEVICE),--device $(DEVICE)) $(if $(WB),--white-balance $(WB))
+
+# Evaluate the color classifiers: the classical baseline under both white
+# balance settings, and each CNN in WEIGHTS (space-separated best.pt paths).
+# Real val crops by default, writing reports/color_metrics.json and
+# reports/color_confusion.png; SPLIT=test uses the frozen test split (once, for
+# the final models); DATA=synthetic uses the synthetic holdout and writes
+# into runs/color/eval/<UTC time>/, not reports/.
+eval-color:
+	uv run python scripts/eval_color.py $(foreach w,$(WEIGHTS),--weights "$(w)") $(if $(SPLIT),--split $(SPLIT)) $(if $(DATA),--data $(DATA))
+
 # Reserved for later steps.
-train-color eval serve web:
+eval serve web:
 	@echo $@: not implemented yet

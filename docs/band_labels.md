@@ -4,7 +4,8 @@ The band localizer trains on synthetic crops, because the real photos have
 resistor boxes but no band boxes. Real numbers for it (count, order and
 localization on real resistors) need real crops with their bands boxed by
 hand. This guide says how to make them. Why it works this way:
-[decision 0016](decisions/0016-band-localizer.md).
+[decision 0016](decisions/0016-band-localizer.md). Real numbers for the
+color classifiers also need each band's color: section 5.
 
 Label the **val** crops first: they give the first real metrics, and with
 them the localizer can validate on real crops (`val: real`). Label the
@@ -112,6 +113,58 @@ Once there are labelled val crops:
    ```
 
    Nothing is ever tuned on the test result.
+
+## 5. Add the band colors
+
+The color classifiers need each band's color as well as its box. Once a
+crop has its label file, add one row for it to
+`data/band_labels/colors.csv`:
+
+```text
+crop_id,colors
+datasets-02ccae5c99f0-r0,yellow violet red gold
+```
+
+- **`crop_id`** is the crop's file name without `.png`.
+- **`colors`** are the band colors as you see them on the crop, from
+  **left to right**, separated by spaces. Do not reorder them into reading
+  order: the decoder finds the direction.
+- Give one color per band box, so as many colors as lines in the label
+  file.
+- Use these names: black, brown, red, orange, yellow, green, blue, violet,
+  grey, white, gold, silver.
+
+Name each color from the crop, never from the value printed on a bag or
+from a model's prediction. If you cannot tell one band's color, leave the
+crop's row out and write the crop, and why, in
+`data/band_labels/skipped.txt`.
+
+Then cut one crop per band:
+
+```text
+make color-crops
+```
+
+It prints how many band crops each split has, and how many labelled crops
+it skipped because they have no row in `colors.csv`. It stops with a
+message if a row names a crop without a label file, an unknown color, or
+the wrong number of colors.
+
+Once there are real val bands:
+
+1. Set `val: real` in `configs/color.yaml`, then `make train-color` (and
+   `make train-color WB=gray_world` for the other white-balance setting).
+2. Score both, and the baseline, on the real val bands:
+
+   ```text
+   make eval-color WEIGHTS="runs/color/<time 1>/weights/best.pt runs/color/<time 2>/weights/best.pt"
+   ```
+
+   This writes `reports/color_metrics.json` and
+   `reports/color_confusion.png`.
+3. Only once, for the final models, add `SPLIT=test`.
+
+Why: [decision 0017](decisions/0017-color-classifier.md).
 
 ## Good to know
 

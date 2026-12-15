@@ -9,8 +9,7 @@ The plan for each session: get a GPU, clone the repository, install the
 `train` group, bring the data, run the `make` targets, and take the results
 home before the session ends.
 
-`make train-detector` and `make train-bands` work now; `make train-color`
-arrives in a later step, and until then it prints `not implemented yet`.
+`make train-detector`, `make train-bands` and `make train-color` work now.
 
 ## 1. Get a GPU
 
@@ -72,8 +71,8 @@ Compress-Archive -Path data\canonical, data\manifest.csv -DestinationPath ohmsig
 Synthetic images need no upload: `make synthetic` makes the same images from
 the same seed on the notebook. Neither do the band localizer's crops: `make
 band-crops` cuts them from `data/canonical/` and `data/synthetic/`. Labelled
-real band crops ([band_labels.md](band_labels.md)) do need it: add
-`data\band_labels` to the zip once you have some.
+real band crops and their colors ([band_labels.md](band_labels.md)) do
+need it: add `data\band_labels` to the zip once you have some.
 
 **Colab:** upload `ohmsight-data.zip` to Google Drive once, then in each
 session:
@@ -141,6 +140,23 @@ kept out of `reports/`. Real numbers need labelled real val crops; then
 `make eval-bands WEIGHTS=…` without `DATA` writes
 `reports/bands_metrics.json` ([band_labels.md](band_labels.md)).
 
+The color classifier trains on one crop per band, cut from those level
+crops. Train it once per white-balance setting, then score both with the
+classical baseline:
+
+```text
+!make color-crops
+!make train-color
+!make train-color WB=gray_world
+!make eval-color WEIGHTS="runs/color/<time 1>/weights/best.pt runs/color/<time 2>/weights/best.pt" DATA=synthetic
+```
+
+Each training run saves `best.pt` and, beside it, `temperature.json`: the
+temperature fitted on val. `DATA=synthetic` writes
+`runs/color/eval/<time>/color_metrics.json` and `color_confusion.png`, kept
+out of `reports/`. Real numbers need band colors in
+`data/band_labels/colors.csv` ([band_labels.md](band_labels.md)).
+
 ## 5. Take the results home
 
 The notebook's disk is wiped when the session ends. Copy the results out
@@ -189,3 +205,5 @@ artifact links open only on the notebook. The same `config.yaml` and
 - Why the detector trains this way: `docs/decisions/0015-resistor-detector.md`.
 - Why the band localizer works this way:
   `docs/decisions/0016-band-localizer.md`.
+- Why the color classifiers work this way:
+  `docs/decisions/0017-color-classifier.md`.

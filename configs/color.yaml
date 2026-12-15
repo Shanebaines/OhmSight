@@ -1,0 +1,34 @@
+# CNN color classifier: one 64 x 64 band crop in, 12 color scores out,
+# trained by ohmsight/train/color.py (`make train-color`). Why these settings:
+# docs/decisions/0017-color-classifier.md.
+# A setting left out keeps its default (ColorConfig); same values here.
+
+model: mobilenet_v3_small  # or efficientnet_b0 (larger; use a GPU)
+pretrained: true    # start from torchvision's ImageNet weights, downloaded to models/pretrained/
+seed: 0
+device: auto        # auto (a GPU if there is one), cpu, cuda or mps
+
+epochs: 60          # the cosine learning-rate schedule spans all of them
+patience: 15        # early stopping: stop after 15 epochs without a better val balanced accuracy
+batch: 128
+workers: 2
+imgsz: 64           # band crops are 64 x 64 (ohmsight/color/crops.py)
+
+lr: 0.001           # AdamW peak learning rate, then a cosine curve down to 0
+weight_decay: 0.0001
+label_smoothing: 0.1
+class_weights: true # rare colors (white, grey, silver) weigh more in the loss
+
+# none, or gray_world: balance each crop by its photo's gray-world gains.
+# `make train-color WB=gray_world` trains the other setting; eval_color
+# compares both.
+white_balance: none
+
+# What to validate on (best epoch, temperature): synthetic, the held-out tenth
+# of the synthetic crops, until real val crops have colors (docs/band_labels.md);
+# then real.
+val: synthetic
+
+# The color-safe augmentation (configs/augment.yaml): hue moves by at most
+# 0.01, no channel swaps, no mixup. The run folder keeps a copy of it.
+augment: augment
