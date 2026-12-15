@@ -11,7 +11,9 @@ into ``data/synthetic/``:
 - ``colors/<color>/<id>_<n>.png``: band box ``n`` of the band image, counted
   from the left, from 0.
 - ``manifest.csv``: one row per image with ``source`` = ``synthetic``,
-  ``split`` = ``train``, the exact value, and how the image was made.
+  ``split`` = ``train``, the exact value, how the image was made, and
+  ``crop_to_image``: the 9 numbers of the matrix that maps a point of the
+  band image to the detection image.
 
 It also draws the first images with their labels, read back from those
 files, into ``reports/synthetic_samples.png``.
@@ -101,6 +103,7 @@ MANIFEST_COLUMNS = (
     "band_count",
     "band_colors",
     "crop_orientation",
+    "crop_to_image",
     *FACTS,
     "width",
     "height",
@@ -253,6 +256,7 @@ def write_sample(out: Path, sample: Sample, seed: int, index: int) -> list[str]:
         str(len(value.bands)),
         " ".join(value.bands),
         sample.crop_orientation.value,
+        " ".join(f"{c:.10g}" for c in sample.crop_to_image),
         *(sample.facts[fact] for fact in FACTS),
         str(width),
         str(height),

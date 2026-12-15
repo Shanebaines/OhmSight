@@ -1,0 +1,38 @@
+# Band localizer: Ultralytics YOLO11 finding bands on level resistor crops,
+# trained by ohmsight/train/bands.py (`make train-bands`). Why these settings:
+# docs/decisions/0016-band-localizer.md.
+# A setting left out keeps its default (BandsConfig); same values here. Keep the
+# augment section whole: a setting left out of it gets the detector's default
+# (YoloAugment), such as mosaic 1.0.
+
+model: yolo11n      # yolo11n (fast, fine on a CPU) or yolo11s (more accurate; use a GPU)
+pretrained: true    # start from Ultralytics' COCO weights, downloaded to models/pretrained/
+seed: 0
+device: auto        # auto (a GPU if there is one), cpu, cuda or mps
+
+epochs: 100
+patience: 20        # early stopping: stop after 20 epochs without a better val score
+imgsz: 320          # a level crop is much wider than high, so bands stay many pixels wide
+batch: 32
+workers: 2
+
+# What to validate on (early stopping, best weights): synthetic, the held-out
+# tenth of the synthetic crops, until you have labelled real val crops in
+# data/band_labels/ (docs/band_labels.md); then real.
+val: synthetic
+
+# Ultralytics' own augmentation settings, kept color-safe as for the detector.
+# bgr, mixup, cutmix and copy_paste are always 0 (fixed in the code).
+augment:
+  hsv_h: 0.005      # at most 1/180 (about 0.0056): see configs/detector.yaml
+  hsv_s: 0.3
+  hsv_v: 0.3
+  degrees: 0.0      # crop.py levels the resistor; its small errors are in the data
+  translate: 0.05
+  scale: 0.2
+  shear: 0.0
+  perspective: 0.0
+  flipud: 0.5       # a level resistor looks the same upside down
+  fliplr: 0.5       # bands are read either way; the decoder finds the direction
+  mosaic: 0.0       # one resistor per crop: no 4-crop collages
+  close_mosaic: 0

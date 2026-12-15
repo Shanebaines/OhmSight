@@ -9,8 +9,8 @@ The plan for each session: get a GPU, clone the repository, install the
 `train` group, bring the data, run the `make` targets, and take the results
 home before the session ends.
 
-`make train-detector` works now; `make train-bands` and `make train-color`
-arrive in later steps, and until then they print `not implemented yet`.
+`make train-detector` and `make train-bands` work now; `make train-color`
+arrives in a later step, and until then it prints `not implemented yet`.
 
 ## 1. Get a GPU
 
@@ -70,7 +70,10 @@ Compress-Archive -Path data\canonical, data\manifest.csv -DestinationPath ohmsig
 ```
 
 Synthetic images need no upload: `make synthetic` makes the same images from
-the same seed on the notebook.
+the same seed on the notebook. Neither do the band localizer's crops: `make
+band-crops` cuts them from `data/canonical/` and `data/synthetic/`. Labelled
+real band crops ([band_labels.md](band_labels.md)) do need it: add
+`data\band_labels` to the zip once you have some.
 
 **Colab:** upload `ohmsight-data.zip` to Google Drive once, then in each
 session:
@@ -122,6 +125,22 @@ It writes `reports/detector_metrics.json`, `reports/detector_pr_curve.png`
 and `reports/detector_samples.png`. Add `SPLIT=test` only once, for the final
 model: the test split is never used to choose anything.
 
+The band localizer trains on level crops of the synthetic resistors (and
+any real crops you labelled):
+
+```text
+!make synthetic
+!make band-crops
+!make train-bands
+!make eval-bands WEIGHTS=runs/bands/<time>/weights/best.pt DATA=synthetic
+```
+
+`DATA=synthetic` scores the weights on the synthetic holdout and writes
+`runs/bands/<time>/eval/bands_metrics.json`: numbers about the renderer,
+kept out of `reports/`. Real numbers need labelled real val crops; then
+`make eval-bands WEIGHTS=…` without `DATA` writes
+`reports/bands_metrics.json` ([band_labels.md](band_labels.md)).
+
 ## 5. Take the results home
 
 The notebook's disk is wiped when the session ends. Copy the results out
@@ -168,3 +187,5 @@ artifact links open only on the notebook. The same `config.yaml` and
   section of the README.
 - Why training works this way: `docs/decisions/0014-training-infrastructure.md`.
 - Why the detector trains this way: `docs/decisions/0015-resistor-detector.md`.
+- Why the band localizer works this way:
+  `docs/decisions/0016-band-localizer.md`.

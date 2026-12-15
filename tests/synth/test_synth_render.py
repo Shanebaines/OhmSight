@@ -143,6 +143,29 @@ def test_the_band_crop_is_level_and_turned_by_the_resistor_direction(
     assert decode(observed(sample)).ohms == sample.value.ohms
 
 
+def test_crop_to_image_is_the_matrix_the_band_crop_was_cut_with():
+    for index in range(10):
+        sample = render_sample(SMALL, index)
+        matrix = np.array(sample.crop_to_image).reshape(3, 3)
+        assert matrix[2, 2] == 1.0
+        with Image.open(io.BytesIO(sample.jpeg)) as decoded:
+            again = decoded.convert("RGB").transform(
+                sample.band_crop.size,
+                Image.Transform.PERSPECTIVE,
+                tuple(matrix.ravel()[:8]),
+                Image.Resampling.BICUBIC,
+            )
+        assert again.tobytes() == sample.band_crop.tobytes()
+        box = sample.resistor_box
+        for band in sample.band_boxes:
+            center = np.array(
+                [[(band.left + band.right) / 2, (band.top + band.bottom) / 2]]
+            )
+            x, y = apply(matrix, center)[0]
+            assert box.left <= x <= box.right, sample.image_id
+            assert box.top <= y <= box.bottom, sample.image_id
+
+
 def test_ids_name_synthetic_images():
     assert synthetic_id(0, 42) == "synthetic-0-000042"
     assert render_sample(SMALL, 42).image_id == "synthetic-0-000042"

@@ -3,7 +3,7 @@
 # cmd.exe (Windows) or sh (Linux, macOS, Git Bash).
 
 .PHONY: setup lint format typecheck test \
-	setup-train check-augmentation eval-detector \
+	setup-train check-augmentation eval-detector band-crops eval-bands \
 	audit convert crop-samples split verify-split validate-real-world synthetic \
 	train-detector train-bands train-color eval serve web
 
@@ -96,6 +96,27 @@ train-detector:
 eval-detector:
 	uv run python scripts/eval_detector.py --weights "$(WEIGHTS)" $(if $(SPLIT),--split $(SPLIT))
 
+# Cut level resistor crops for the band localizer into data/derived/bands/
+# (derived data, rewritten each run): synthetic crops with band boxes, and
+# real crops without, to label (docs/band_labels.md). Needs `make synthetic`.
+band-crops:
+	uv run python scripts/make_band_crops.py
+
+# Train the band localizer (configs/bands.yaml): YOLO11 on level crops, into
+# runs/bands/<UTC time>/. Needs `make setup-train` and `make band-crops`.
+# EPOCHS=<n> and DEVICE=cpu|cuda|mps override the config; a smoke test:
+# make train-bands EPOCHS=1 DEVICE=cpu.
+train-bands:
+	uv run python -m ohmsight.train.bands $(if $(EPOCHS),--epochs $(EPOCHS)) $(if $(DEVICE),--device $(DEVICE))
+
+# Evaluate band localizer weights on your labelled real val crops:
+# make eval-bands WEIGHTS=<best.pt>. SPLIT=test uses the frozen test split
+# (once, for the final model) and needs THRESHOLD=<score_threshold of the val
+# metrics>; DATA=synthetic uses the synthetic holdout and writes into the run
+# folder, not reports/. Writes reports/bands_metrics.json.
+eval-bands:
+	uv run python scripts/eval_bands.py --weights "$(WEIGHTS)" $(if $(SPLIT),--split $(SPLIT)) $(if $(DATA),--data $(DATA)) $(if $(THRESHOLD),--score-threshold $(THRESHOLD))
+
 # Reserved for later steps.
-train-bands train-color eval serve web:
+train-color eval serve web:
 	@echo $@: not implemented yet

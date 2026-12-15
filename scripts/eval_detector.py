@@ -45,12 +45,11 @@ from ohmsight.eval.detection import (
 )
 from ohmsight.splits import FrozenSplitError, SyntheticSplitError, read_split
 from ohmsight.train.common import INSTALL_HINT, git_state, select_device
-from ohmsight.train.detector import (
-    DetectorError,
+from ohmsight.train.detector import DetectorError, split_images
+from ohmsight.train.yolo import (
     disable_analytics,
     image_index,
     label_path,
-    split_images,
     ultralytics_device,
 )
 

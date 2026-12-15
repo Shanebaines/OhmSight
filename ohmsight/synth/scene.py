@@ -82,6 +82,9 @@ class Sample:
         crop_colors: The color of each band box, left to right.
         crop_orientation: ``forward`` if the first band is on the left of
             ``band_crop``, ``reversed`` if the last band is.
+        crop_to_image: The 3 x 3 matrix, row by row, that maps a point of
+            ``band_crop`` to the image (pixels, perspective included), so a
+            band box can be found in the image.
         value: The value and its bands, from the first band.
         facts: How the image was made, as text, for the manifest.
     """
@@ -94,6 +97,7 @@ class Sample:
     band_boxes: tuple[Box, ...]
     crop_colors: tuple[Color, ...]
     crop_orientation: Orientation
+    crop_to_image: tuple[float, ...]
     value: Value
     facts: Mapping[str, str]
 
@@ -370,11 +374,12 @@ def render_sample(
         if reversed_
         else translate(-pad_x, -crop_size[1] / 2)
     )
+    crop_to_image = to_image @ crop_to_local
     with Image.open(io.BytesIO(jpeg)) as decoded:
         band_crop = decoded.convert("RGB").transform(
             crop_size,
             Image.Transform.PERSPECTIVE,
-            _coefficients(to_image @ crop_to_local),
+            _coefficients(crop_to_image),
             Image.Resampling.BICUBIC,
         )
     to_crop = np.linalg.inv(crop_to_local)
@@ -413,6 +418,9 @@ def render_sample(
         band_boxes=tuple(boxes[i] for i in order),
         crop_colors=tuple(value.bands[i] for i in order),
         crop_orientation=Orientation.REVERSED if reversed_ else Orientation.FORWARD,
+        crop_to_image=tuple(
+            float(c) for c in (crop_to_image / crop_to_image[2, 2]).ravel()
+        ),
         value=value,
         facts=facts,
     )
