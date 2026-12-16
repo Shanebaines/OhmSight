@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from ohmsight.paths import REPO_ROOT
 from ohmsight.splits import frozen_line
 from ohmsight.train import detector
 from ohmsight.train.common import ConfigError, Device, from_mapping, load_config
@@ -187,6 +188,7 @@ def test_train_writes_the_run_and_returns_the_best_weights(
     best = train(
         config,
         data=root,
+        splits=root / "splits",
         runs=tmp_path / "runs",
         mlruns=tmp_path / "mlruns",
         weights_dir=tmp_path / "pretrained",
@@ -230,7 +232,7 @@ def test_main_applies_overrides_and_prints_the_next_step(monkeypatch, tmp_path, 
 
 
 def test_main_shows_repository_paths_relative(monkeypatch, capsys):
-    best = detector.REPO_ROOT / "runs" / "detector" / "t" / "weights" / "best.pt"
+    best = REPO_ROOT / "runs" / "detector" / "t" / "weights" / "best.pt"
     monkeypatch.setattr(detector, "train", lambda config: best)
     assert detector.main([]) == 0
     assert "WEIGHTS=runs/detector/t/weights/best.pt" in capsys.readouterr().out

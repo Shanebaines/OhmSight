@@ -26,6 +26,9 @@ class FakeUltralytics:
         trained: The arguments of each ``train`` call.
         writes_weights: Whether ``train`` writes ``weights/best.pt``.
         events: Ultralytics' analytics switch (``enabled``).
+        checkpoint: What a model built from a ``.pt`` file holds as ``ckpt``:
+            by default a run stopped after epoch 3 (a finished run has epoch
+            -1 and no optimizer).
     """
 
     def __init__(self):
@@ -33,6 +36,7 @@ class FakeUltralytics:
         self.trained = []
         self.writes_weights = True
         self.events = types.SimpleNamespace(enabled=True)
+        self.checkpoint = {"epoch": 3, "optimizer": {"state": {}}}
 
 
 @pytest.fixture
@@ -43,12 +47,18 @@ def ultralytics(monkeypatch):
     class YOLO:
         def __init__(self, source):
             fake.built.append(source)
+            self.source = Path(source)
+            self.ckpt = fake.checkpoint if source.endswith(".pt") else {}
 
         def train(self, **kwargs):
             fake.trained.append(kwargs)
             if fake.writes_weights:
-                weights = Path(kwargs["project"]) / kwargs["name"] / "weights"
-                weights.mkdir(parents=True)
+                weights = (
+                    self.source.parent
+                    if kwargs.get("resume")
+                    else Path(kwargs["project"]) / kwargs["name"] / "weights"
+                )
+                weights.mkdir(parents=True, exist_ok=True)
                 (weights / "best.pt").write_bytes(b"weights")
 
     package = types.ModuleType("ultralytics")

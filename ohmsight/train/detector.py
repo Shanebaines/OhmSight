@@ -24,15 +24,15 @@ the README). Why it works this way: docs/decisions/0015-resistor-detector.md.
 import argparse
 import dataclasses
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
+from ohmsight.paths import DATA_DIR, SPLITS_DIR
 from ohmsight.splits import FrozenSplitError, SyntheticSplitError, read_split
 from ohmsight.train.common import (
     MLRUNS_DIR,
-    REPO_ROOT,
     RUNS_DIR,
     ConfigError,
     load_config,
@@ -48,7 +48,6 @@ from ohmsight.train.yolo import (
     write_data_yaml,
 )
 
-DATA_DIR: Final = REPO_ROOT / "data"
 CLASS_NAMES: Final = ("resistor",)
 
 
@@ -126,7 +125,7 @@ def write_dataset(
     out: Path,
     *,
     canonical: Path = DATA_DIR / "canonical",
-    splits: Path = DATA_DIR / "splits",
+    splits: Path = SPLITS_DIR,
     synthetic: Path = DATA_DIR / "synthetic",
 ) -> Dataset:
     """Write the train and val image lists and ``data.yaml`` for Ultralytics.
@@ -186,18 +185,24 @@ def train(
     config: DetectorConfig,
     *,
     data: Path = DATA_DIR,
+    splits: Path = SPLITS_DIR,
     runs: Path = RUNS_DIR,
     mlruns: Path = MLRUNS_DIR,
     weights_dir: Path = PRETRAINED_DIR,
+    resume: Path | None = None,
+    on_start: Callable[[Path], None] | None = None,
 ) -> Path:
     """Train the detector and return the path of its best weights.
 
     Args:
         config: The checked config.
-        data: The folder with ``canonical/``, ``splits/`` and ``synthetic/``.
+        data: The folder with ``canonical/`` and ``synthetic/``.
+        splits: The splits folder (in the repository: ``data/splits/``).
         runs: The folder of all runs.
         mlruns: The local MLflow store.
         weights_dir: Where pretrained weights are kept.
+        resume: A detector run folder to continue (``train_yolo``).
+        on_start: Called with the run folder as soon as it exists.
 
     Returns:
         ``<run folder>/weights/best.pt``.
@@ -212,7 +217,7 @@ def train(
             config,
             out,
             canonical=data / "canonical",
-            splits=data / "splits",
+            splits=splits,
             synthetic=data / "synthetic",
         )
         return dataset.data_yaml, dataset.summary()
@@ -224,6 +229,8 @@ def train(
         runs=runs,
         mlruns=mlruns,
         weights_dir=weights_dir,
+        resume=resume,
+        on_start=on_start,
     )
 
 

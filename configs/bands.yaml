@@ -15,6 +15,7 @@ patience: 20        # early stopping: stop after 20 epochs without a better val 
 imgsz: 320          # a level crop is much wider than high, so bands stay many pixels wide
 batch: 32
 workers: 2
+amp: true           # mixed precision on a CUDA GPU; never used on the CPU
 
 # What to validate on (early stopping, best weights): synthetic, the held-out
 # tenth of the synthetic crops, until you have labelled real val crops in

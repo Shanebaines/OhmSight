@@ -1,0 +1,34 @@
+# Local training profile "cpu": the band localizer on the CPU (a 12th Gen
+# Intel Core i5-12450H, 8 cores). Read by `make train-local PROFILE=cpu` and
+# `make benchmark-local PROFILE=cpu` (ohmsight/train/local.py).
+# Every setting not marked "local" is the same as in configs/bands.yaml (a
+# test checks it), so the augmentation stays color-safe.
+# Why these values: docs/local_training.md.
+
+model: yolo11n
+pretrained: true
+seed: 0
+device: cpu         # local
+amp: false          # local: mixed precision is for GPUs only
+
+epochs: 60          # local: the cap; early stopping usually ends sooner
+patience: 15        # local
+imgsz: 256          # local: only the widest crops (up to about 280 px) shrink a little
+batch: 32           # local
+workers: 0          # local: Windows; images load in the training process
+
+val: synthetic
+
+augment:
+  hsv_h: 0.005      # at most 1/180: see configs/detector.yaml
+  hsv_s: 0.3
+  hsv_v: 0.3
+  degrees: 0.0
+  translate: 0.05
+  scale: 0.2
+  shear: 0.0
+  perspective: 0.0
+  flipud: 0.5
+  fliplr: 0.5
+  mosaic: 0.0
+  close_mosaic: 0

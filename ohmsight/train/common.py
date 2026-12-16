@@ -14,15 +14,19 @@ Every training script starts the same way::
 This module imports without torch and MLflow (the ``train`` dependency
 group, ``make setup-train``); only the functions that need them import them.
 MLflow keeps its runs in a SQLite file, ``mlruns/mlflow.db``, with the
-artifacts beside it in ``mlruns/artifacts/``: both local and git-ignored. Why:
+artifacts beside it in ``mlruns/artifacts/``: both local and git-ignored.
+``runs/`` and ``mlruns/`` are in the working folder (``ohmsight.paths``),
+the repository unless ``OHMSIGHT_WORKDIR`` says otherwise. Why:
 docs/decisions/0014-training-infrastructure.md.
 """
 
 import json
 import os
+import platform
 import random
 import re
 import subprocess
+import sys
 import types
 import typing
 from collections.abc import Iterator, Mapping
@@ -35,14 +39,16 @@ from typing import TYPE_CHECKING, Any, Final, Literal, TypeVar
 import numpy as np
 import yaml
 
+# Re-exported: the trainers and scripts import these from here.
+from ohmsight.paths import MLRUNS_DIR as MLRUNS_DIR
+from ohmsight.paths import REPO_ROOT as REPO_ROOT
+from ohmsight.paths import RUNS_DIR as RUNS_DIR
+
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
     from mlflow import ActiveRun
 
-REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 CONFIG_DIR: Final = REPO_ROOT / "configs"
-RUNS_DIR: Final = REPO_ROOT / "runs"
-MLRUNS_DIR: Final = REPO_ROOT / "mlruns"
 
 INSTALL_HINT: Final = "install the train dependency group with `make setup-train`"
 TIMESTAMP: Final = "%Y%m%dT%H%M%SZ"
@@ -161,6 +167,57 @@ def select_device(preference: DevicePreference = "auto") -> Device:
     if preference == "mps":
         return Device("cpu", cpu, "Apple's MPS is not available")
     return Device("cpu", cpu, _no_cuda_reason(torch))
+
+
+def _windows_cpu_name() -> str | None:
+    if sys.platform != "win32":
+        return None
+    import winreg
+
+    key_path = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key_path) as key:
+            value = winreg.QueryValueEx(key, "ProcessorNameString")[0]
+    except OSError:
+        return None
+    return str(value).strip() or None
+
+
+def _linux_cpu_name(cpuinfo: Path = Path("/proc/cpuinfo")) -> str | None:
+    try:
+        text = cpuinfo.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        if key.strip() == "model name" and value.strip():
+            return value.strip()
+    return None
+
+
+def cpu_name() -> str:
+    """Return the CPU's model name, such as ``12th Gen Intel(R) Core(TM) i5-12450H``.
+
+    Read from the Windows registry or Linux's ``/proc/cpuinfo``; otherwise
+    Python's ``platform.processor()``.
+    """
+    return (
+        _windows_cpu_name()
+        or _linux_cpu_name()
+        or platform.processor()
+        or platform.machine()
+        or "unknown CPU"
+    )
+
+
+def hardware(device: Device) -> dict[str, str]:
+    """Describe the machine a run trains on, as ``run.json`` records it."""
+    return {
+        "device": device.name,
+        "device_description": device.description,
+        "cpu": cpu_name(),
+        "os": platform.platform(terse=True),
+    }
 
 
 # --- Configs --------------------------------------------------------------------------
@@ -388,6 +445,7 @@ def make_run_dir(
     root: Path = RUNS_DIR,
     now: datetime | None = None,
     repo: Path = REPO_ROOT,
+    device: Device | None = None,
 ) -> Path:
     """Make ``<root>/<name>/<UTC time>/`` and record what the run uses.
 
@@ -403,6 +461,8 @@ def make_run_dir(
         root: The folder of all runs.
         now: The time to name the folder by; default the current time.
         repo: The git repository the code comes from.
+        device: The device the run trains on; with it, ``run.json`` also
+            records the hardware (``hardware``).
 
     Returns:
         The new folder.
@@ -432,12 +492,14 @@ def make_run_dir(
         header + yaml.safe_dump(settings, sort_keys=False), encoding="utf-8"
     )
     git = git_state(repo)
-    record = {
+    record: dict[str, object] = {
         "name": name,
         "created": created.isoformat(timespec="seconds"),
         "git_commit": git.commit,
         "git_dirty": git.dirty,
     }
+    if device is not None:
+        record["hardware"] = hardware(device)
     (run_dir / "run.json").write_text(
         json.dumps(record, indent=2) + "\n", encoding="utf-8"
     )

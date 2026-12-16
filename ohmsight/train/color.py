@@ -32,9 +32,11 @@ import csv
 import dataclasses
 import io
 import math
+import os
 import sys
+import time
 import typing
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -55,11 +57,11 @@ from ohmsight.color.whitebalance import (
 )
 from ohmsight.decode.colors import Color
 from ohmsight.eval.color import evaluate_colors
+from ohmsight.paths import DATA_DIR
 from ohmsight.train.augment import AugmentConfig, augment
 from ohmsight.train.common import (
     INSTALL_HINT,
     MLRUNS_DIR,
-    REPO_ROOT,
     RUNS_DIR,
     ConfigError,
     DevicePreference,
@@ -71,12 +73,12 @@ from ohmsight.train.common import (
     seed_everything,
     select_device,
 )
-from ohmsight.train.yolo import PRETRAINED_DIR, TrainingError, display_path
+from ohmsight.train.yolo import PRETRAINED_DIR, TrainingError, display_path, uses_amp
 
 FloatArray = npt.NDArray[np.float64]
 UInt8Image = npt.NDArray[np.uint8]
 
-DERIVED_DIR: Final = REPO_ROOT / "data" / "derived" / "colors"
+DERIVED_DIR: Final = DATA_DIR / "derived" / "colors"
 """Made by ``make color-crops``; never edited by hand."""
 ModelName = Literal["mobilenet_v3_small", "efficientnet_b0"]
 MODELS: Final[tuple[ModelName, ...]] = typing.get_args(ModelName)
@@ -86,12 +88,16 @@ IMAGENET_STD: Final = (0.229, 0.224, 0.225)
 CHECKPOINT_FORMAT: Final = "ohmsight-color-1"
 RESULTS_COLUMNS: Final = (
     "epoch",
+    "time",
     "lr",
     "train_loss",
     "val_loss",
     "val_accuracy",
     "val_balanced_accuracy",
 )
+RESUME_FORMAT: Final = "ohmsight-color-resume-1"
+RESUME_STATE: Final = Path("weights") / "resume.pt"
+"""The whole training state of a run, saved after every epoch."""
 
 
 class ColorError(TrainingError):
@@ -121,6 +127,8 @@ class ColorConfig:
         white_balance: ``none``, or ``gray_world`` by the photo's gains.
         val: ``synthetic`` (the holdout) or ``real`` (your labelled val crops).
         augment: The color-safe augmentation config, by name or path.
+        amp: Mixed precision (float16) on a CUDA GPU; never on the CPU,
+            whatever this says.
     """
 
     model: ModelName = "mobilenet_v3_small"
@@ -139,6 +147,7 @@ class ColorConfig:
     white_balance: WhiteBalance = "none"
     val: Literal["synthetic", "real"] = "synthetic"
     augment: str = "augment"
+    amp: bool = False
 
     def __post_init__(self) -> None:
         """Check the numbers.
@@ -435,6 +444,25 @@ def cosine_factor(step: int, total: int) -> float:
     return 0.5 * (1 + math.cos(math.pi * min(step, total) / total))
 
 
+def optimizer_step(scaler: Any, optimizer: Any, scheduler: Any) -> bool:
+    """Take one optimizer step through the gradient scaler; then move the schedule.
+
+    In mixed precision the scaler skips a step whose gradients overflowed,
+    and lowers its scale; the learning-rate schedule then waits too, so it
+    moves only with steps taken. Without mixed precision every step is taken.
+
+    Returns:
+        Whether the step was taken.
+    """
+    scale = float(scaler.get_scale())
+    scaler.step(optimizer)
+    scaler.update()
+    taken = float(scaler.get_scale()) >= scale
+    if taken:
+        scheduler.step()
+    return taken
+
+
 def predict_logits(model: Any, batches: Any, device: str) -> FloatArray:
     """Run the network over batches of ``(inputs, labels)``; return the logits."""
     torch = _torch()
@@ -555,6 +583,51 @@ def _write_results(path: Path, rows: Sequence[dict[str, float]]) -> None:
     path.write_text(buffer.getvalue(), encoding="utf-8")
 
 
+def rng_state(torch: Any, *, cuda: bool) -> dict[str, Any]:
+    """Return PyTorch's random states: the CPU's, and every GPU's if ``cuda``."""
+    return {
+        "cpu": torch.get_rng_state(),
+        "cuda": list(torch.cuda.get_rng_state_all()) if cuda else [],
+    }
+
+
+def restore_rng_state(torch: Any, state: Mapping[str, Any]) -> None:
+    """Put back random states saved by ``rng_state``."""
+    torch.set_rng_state(state["cpu"])
+    if state["cuda"]:
+        torch.cuda.set_rng_state_all(state["cuda"])
+
+
+def save_training_state(path: Path, state: Mapping[str, Any]) -> None:
+    """Save the training state so that a stop never leaves half a file.
+
+    It is written next to ``path`` first, then renamed over it.
+    """
+    torch = _torch()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    torch.save(dict(state), partial)
+    os.replace(partial, path)
+
+
+def load_training_state(path: Path) -> dict[str, Any]:
+    """Load a training state saved by ``train`` into ``weights/resume.pt``.
+
+    Raises:
+        ColorError: If it is missing or is not a color training state.
+    """
+    torch = _torch()
+    if not path.is_file():
+        raise ColorError(
+            f"{path} not found: the run stopped before its first epoch ended,"
+            " so there is nothing to resume"
+        )
+    state = torch.load(path, map_location="cpu", weights_only=True)
+    if not isinstance(state, dict) or state.get("format") != RESUME_FORMAT:
+        raise ColorError(f"{path} is not a color training state")
+    return state
+
+
 def train(
     config: ColorConfig,
     *,
@@ -563,30 +636,64 @@ def train(
     mlruns: Path = MLRUNS_DIR,
     weights_dir: Path = PRETRAINED_DIR,
     log: Callable[[str], None] = print,
+    resume: Path | None = None,
+    on_start: Callable[[Path], None] | None = None,
 ) -> Path:
     """Train the color classifier, fit its temperature, return its best weights.
 
+    After every epoch the whole training state (weights, optimizer, schedule,
+    gradient scaler, shuffle order, random states, history and early-stopping
+    state) goes to ``weights/resume.pt``. With ``resume``, training continues
+    that run folder from there: the epoch a stop cut short is trained again,
+    the same way, and the ``time`` column goes on from where it was. A run
+    that had finished is not trained again.
+
+    Args:
+        config: The checked config; when resuming, the run's own.
+        derived: The band crops (``make color-crops``).
+        runs: The folder of all runs.
+        mlruns: The local MLflow store.
+        weights_dir: Where pretrained weights are kept.
+        log: Where progress lines go.
+        resume: A color run folder to continue.
+        on_start: Called with the run folder as soon as it exists, so an
+            interrupted run can be found again.
+
     Raises:
-        ColorError: If PyTorch is missing or the band crops are not ready.
+        ColorError: If PyTorch is missing, the band crops are not ready, or
+            ``resume`` has no training state.
         ConfigError: If the augmentation config is bad.
     """
     torch = _torch()
     data_loader = torch.utils.data.DataLoader
 
-    augment_settings = load_config(config.augment, AugmentConfig)
+    state = None if resume is None else load_training_state(resume / RESUME_STATE)
+    augment_settings = load_config(
+        config.augment if resume is None else resume / "augment.yaml", AugmentConfig
+    )
     data = split_bands(config, read_bands(derived))
     seed_everything(config.seed)
     device = select_device(config.device)
     log(device.summary())
     log(data.summary())
-    run_dir = make_run_dir("color", config, root=runs)
-    (run_dir / "augment.yaml").write_text(
-        f"# The color-safe augmentation of this run (from {config.augment}).\n"
-        + yaml.safe_dump(dataclasses.asdict(augment_settings), sort_keys=False),
-        encoding="utf-8",
-    )
+    if resume is None:
+        run_dir = make_run_dir("color", config, root=runs, device=device)
+        (run_dir / "augment.yaml").write_text(
+            f"# The color-safe augmentation of this run (from {config.augment}).\n"
+            + yaml.safe_dump(dataclasses.asdict(augment_settings), sort_keys=False),
+            encoding="utf-8",
+        )
+        log(f"Run folder: {run_dir}")
+    else:
+        run_dir = resume
+        log(f"Run folder: {run_dir} (resuming from {RESUME_STATE.as_posix()})")
+    if on_start is not None:
+        on_start(run_dir)
     weights = run_dir / "weights"
     best_path = weights / "best.pt"
+    if state is not None and state["finished"]:
+        log("Its training had finished already: nothing to resume.")
+        return best_path
 
     model = build_model(
         config.model, pretrained=config.pretrained, weights_dir=weights_dir
@@ -617,22 +724,60 @@ def train(
     val_set = BandDataset(
         data.val, white_balance=config.white_balance, size=config.imgsz
     )
+    shuffle = torch.Generator().manual_seed(config.seed)
     train_batches = data_loader(
         train_set,
         batch_size=config.batch,
         shuffle=True,
         num_workers=config.workers,
-        generator=torch.Generator().manual_seed(config.seed),
+        generator=shuffle,
     )
     val_batches = data_loader(
         val_set, batch_size=config.batch, shuffle=False, num_workers=config.workers
     )
     val_labels = np.array([record.label for record in data.val])
+    amp = uses_amp(config.amp, device)
+    cuda = device.name.startswith("cuda")
+    scaler = torch.amp.GradScaler("cuda", enabled=amp)
+    autocast_device = "cuda" if amp else "cpu"
     tracked = {**config_dict(config), "augment_settings": config_dict(augment_settings)}
     history: list[dict[str, float]] = []
-    best_score, best_epoch = -1.0, 0
+    best_score, best_epoch, done, elapsed, stopped = -1.0, 0, 0, 0.0, False
+    if state is not None:
+        model.load_state_dict(state["model"])
+        optimizer.load_state_dict(state["optimizer"])
+        scheduler.load_state_dict(state["scheduler"])
+        scaler.load_state_dict(state["scaler"])
+        shuffle.set_state(state["shuffle"])
+        restore_rng_state(torch, state["rng"])
+        history = [dict(row) for row in state["history"]]
+        best_score, best_epoch = float(state["best_score"]), int(state["best_epoch"])
+        done, elapsed = int(state["epoch"]), float(state["elapsed"])
+        stopped = bool(state["stopped"])
+
+    def training_state(epoch: int, *, finished: bool = False) -> dict[str, Any]:
+        return {
+            "format": RESUME_FORMAT,
+            "epoch": epoch,
+            "elapsed": elapsed,
+            "best_score": best_score,
+            "best_epoch": best_epoch,
+            "stopped": stopped,
+            "finished": finished,
+            "history": history,
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(),
+            "scaler": scaler.state_dict(),
+            "shuffle": shuffle.get_state(),
+            "rng": rng_state(torch, cuda=cuda),
+        }
+
     with mlflow_run("color", run_dir, tracked, root=mlruns):
-        for epoch in range(1, config.epochs + 1):
+        started = time.monotonic() - elapsed
+        for epoch in range(done + 1, config.epochs + 1):
+            if stopped:
+                break
             train_set.epoch = epoch
             model.train()
             total, seen = 0.0, 0
@@ -640,17 +785,19 @@ def train(
             for inputs, targets in train_batches:
                 inputs, targets = inputs.to(device.name), targets.to(device.name)
                 optimizer.zero_grad()
-                loss = loss_function(model(inputs), targets)
-                loss.backward()
-                optimizer.step()
-                scheduler.step()
+                with torch.autocast(autocast_device, torch.float16, enabled=amp):
+                    loss = loss_function(model(inputs), targets)
+                scaler.scale(loss).backward()
+                optimizer_step(scaler, optimizer, scheduler)
                 total += float(loss.item()) * len(targets)
                 seen += len(targets)
             metrics = evaluate_colors(
                 predict_logits(model, val_batches, device.name), val_labels
             )
+            elapsed = time.monotonic() - started
             row = {
                 "epoch": epoch,
+                "time": round(elapsed, 3),
                 "lr": lr,
                 "train_loss": total / seen,
                 "val_loss": metrics.nll,
@@ -659,7 +806,9 @@ def train(
             }
             history.append(row)
             _write_results(run_dir / "results.csv", history)
-            log_metrics({k: v for k, v in row.items() if k != "epoch"}, step=epoch)
+            log_metrics(
+                {k: v for k, v in row.items() if k not in ("epoch", "time")}, step=epoch
+            )
             log(
                 f"Epoch {epoch}/{config.epochs}: train loss {row['train_loss']:.4f},"
                 f" val loss {metrics.nll:.4f}, val accuracy {metrics.accuracy:.3f},"
@@ -670,11 +819,13 @@ def train(
                 best_score, best_epoch = metrics.balanced_accuracy, epoch
                 save_checkpoint(best_path, model, config, epoch)
             elif epoch - best_epoch >= config.patience:
+                stopped = True
                 log(
                     "Early stop: no better val balanced accuracy since epoch"
                     f" {best_epoch}."
                 )
-                break
+            save_training_state(weights / RESUME_STATE.name, training_state(epoch))
+            done = epoch
         best = load_classifier(best_path, device.name)
         calibration = calibrate(
             predict_logits(best.model, val_batches, device.name),
@@ -682,6 +833,9 @@ def train(
             fitted_on=data.val_name,
         )
         calibration.save(weights / "temperature.json")
+        save_training_state(
+            weights / RESUME_STATE.name, training_state(done, finished=True)
+        )
         log_metrics(
             {
                 "temperature": calibration.temperature,

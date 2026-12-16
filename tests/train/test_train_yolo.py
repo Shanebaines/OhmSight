@@ -23,6 +23,7 @@ from ohmsight.train.yolo import (
     train_arguments,
     train_yolo,
     ultralytics_device,
+    uses_amp,
     write_data_yaml,
 )
 
@@ -135,6 +136,17 @@ def test_train_arguments_map_the_config_and_fix_the_color_rules(tmp_path):
     assert args["hsv_s"] == config.augment.hsv_s
     assert args["flipud"] == config.augment.flipud
     assert args["close_mosaic"] == config.augment.close_mosaic
+    assert args["amp"] is False  # mixed precision never on the CPU
+
+
+def test_mixed_precision_is_used_only_on_a_cuda_gpu(tmp_path):
+    gpu = Device("cuda:0", "Test GPU")
+    assert uses_amp(True, gpu) is True
+    assert uses_amp(False, gpu) is False
+    assert uses_amp(True, CPU) is False
+    assert uses_amp(True, Device("mps", "Apple GPU")) is False
+    args = train_arguments(YoloConfig(), tmp_path / "data.yaml", tmp_path / "r", gpu)
+    assert args["amp"] is True
 
 
 @pytest.mark.parametrize(
@@ -232,6 +244,80 @@ def test_train_yolo_without_best_weights_fails(tmp_path, ultralytics, mlflow_run
     ultralytics.writes_weights = False
     with pytest.raises(TrainingError, match="without best weights"):
         train_yolo("thing", YoloConfig(), write_data, runs=tmp_path / "runs")
+
+
+def stopped_run(tmp_path):
+    """A run folder whose training stopped after an epoch."""
+    run_dir = tmp_path / "runs" / "thing" / "20260101T000000Z"
+    (run_dir / "weights").mkdir(parents=True)
+    (run_dir / "weights" / "last.pt").write_bytes(b"state")
+    return run_dir
+
+
+def test_train_yolo_resumes_a_stopped_run_with_its_own_settings(
+    tmp_path, ultralytics, mlflow_runs, capsys
+):
+    run_dir = stopped_run(tmp_path)
+    config = YoloConfig(workers=0)
+    started = []
+    best = train_yolo(
+        "thing",
+        config,
+        write_data,
+        mlruns=tmp_path / "mlruns",
+        resume=run_dir,
+        on_start=started.append,
+    )
+    assert best == run_dir / "weights" / "best.pt"
+    assert started == [run_dir]
+    assert ultralytics.built == [(run_dir / "weights" / "last.pt").as_posix()]
+    assert ultralytics.trained == [{"resume": True, "device": "cpu", "workers": 0}]
+    assert not (run_dir / "data").exists()  # the run keeps its own data lists
+    assert mlflow_runs == [("thing", run_dir, config, tmp_path / "mlruns")]
+    assert "(resuming from weights/last.pt)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "checkpoint",
+    [{"epoch": -1, "optimizer": None}, {"epoch": 5, "optimizer": None}, {}],
+)
+def test_train_yolo_does_not_train_a_finished_run_again(
+    tmp_path, ultralytics, mlflow_runs, capsys, checkpoint
+):
+    run_dir = stopped_run(tmp_path)
+    (run_dir / "weights" / "best.pt").write_bytes(b"weights")
+    ultralytics.checkpoint = checkpoint
+    best = train_yolo("thing", YoloConfig(), write_data, resume=run_dir)
+    assert best == run_dir / "weights" / "best.pt"
+    assert ultralytics.trained == []
+    assert mlflow_runs == []
+    assert "finished already" in capsys.readouterr().out
+
+
+def test_train_yolo_cannot_resume_a_run_without_last_weights(
+    tmp_path, ultralytics, mlflow_runs
+):
+    started = []
+    with pytest.raises(TrainingError, match="nothing to resume"):
+        train_yolo(
+            "thing", YoloConfig(), write_data, resume=tmp_path, on_start=started.append
+        )
+    assert started == []
+
+
+def test_train_yolo_tells_on_start_where_a_new_run_is(
+    tmp_path, ultralytics, mlflow_runs
+):
+    started = []
+    best = train_yolo(
+        "thing",
+        YoloConfig(),
+        write_data,
+        runs=tmp_path / "runs",
+        on_start=started.append,
+    )
+    assert started == [best.parent.parent]
+    assert (best.parent.parent / "data" / "data.yaml").is_file()
 
 
 def test_train_yolo_without_ultralytics_says_how_to_install_it(monkeypatch, tmp_path):

@@ -1,0 +1,8 @@
+# Where OhmSight keeps its large working files: data/, runs/, mlruns/ and
+# models/ (ohmsight/paths.py, docs/local_training.md). Empty means the
+# repository folder. The OHMSIGHT_WORKDIR environment variable wins over it.
+#
+# Use a folder outside the repository, such as D:/ohmsight-work, never one
+# inside it (git would see the files). data/splits/ and data/real_world/ stay
+# in the repository whatever this says: git tracks files in them.
+workdir:

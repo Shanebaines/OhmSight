@@ -43,6 +43,7 @@ from ohmsight.eval.detection import (
     evaluate,
     match,
 )
+from ohmsight.paths import DATA_DIR
 from ohmsight.splits import FrozenSplitError, SyntheticSplitError, read_split
 from ohmsight.train.common import INSTALL_HINT, git_state, select_device
 from ohmsight.train.detector import DetectorError, split_images
@@ -53,7 +54,7 @@ from ohmsight.train.yolo import (
     ultralytics_device,
 )
 
-DEFAULT_CANONICAL = REPO_ROOT / "data" / "canonical"
+DEFAULT_CANONICAL = DATA_DIR / "canonical"
 DEFAULT_SPLITS = REPO_ROOT / "data" / "splits"
 DEFAULT_METRICS = REPO_ROOT / "reports" / "detector_metrics.json"
 DEFAULT_CURVE = REPO_ROOT / "reports" / "detector_pr_curve.png"

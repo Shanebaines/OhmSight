@@ -13,6 +13,7 @@ patience: 20        # early stopping: stop after 20 epochs without a better val 
 imgsz: 640
 batch: 16
 workers: 2
+amp: true           # mixed precision on a CUDA GPU; never used on the CPU
 
 # Add data/synthetic/ (make synthetic) to train. Val and test stay real photos.
 synthetic: false

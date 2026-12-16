@@ -356,6 +356,67 @@ def test_make_run_dir_records_the_config_and_commit(tmp_path):
     }
 
 
+def test_make_run_dir_records_the_hardware_with_a_device(tmp_path, monkeypatch):
+    monkeypatch.setattr(common, "cpu_name", lambda: "Test CPU")
+    device = Device("cuda:0", "Test GPU, 4.0 GiB")
+    run_dir = make_run_dir("color", Example("run"), root=tmp_path, device=device)
+    record = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    assert record["hardware"]["device"] == "cuda:0"
+    assert record["hardware"]["device_description"] == "Test GPU, 4.0 GiB"
+    assert record["hardware"]["cpu"] == "Test CPU"
+    assert record["hardware"]["os"]
+
+
+def test_the_cpu_name_comes_from_the_windows_registry(monkeypatch):
+    class Key:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    registry = types.SimpleNamespace(
+        HKEY_LOCAL_MACHINE="HKLM",
+        OpenKey=lambda root, path: Key(),
+        QueryValueEx=lambda key, name: ("  Test Core i5  ", 1),
+    )
+    monkeypatch.setattr(common.sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "winreg", registry)
+    assert common._windows_cpu_name() == "Test Core i5"
+    assert common.cpu_name() == "Test Core i5"
+
+    def missing(root, path):
+        raise OSError("no key")
+
+    monkeypatch.setattr(registry, "OpenKey", missing)
+    assert common._windows_cpu_name() is None
+
+
+def test_the_cpu_name_comes_from_proc_cpuinfo(tmp_path, monkeypatch):
+    cpuinfo = tmp_path / "cpuinfo"
+    cpuinfo.write_text("processor\t: 0\nmodel name\t: Test Ryzen\n", "utf-8")
+    assert common._linux_cpu_name(cpuinfo) == "Test Ryzen"
+    cpuinfo.write_text("processor\t: 0\n", "utf-8")
+    assert common._linux_cpu_name(cpuinfo) is None
+    assert common._linux_cpu_name(tmp_path / "missing") is None
+
+
+def test_the_cpu_name_falls_back_to_the_platform(monkeypatch):
+    monkeypatch.setattr(common, "_windows_cpu_name", lambda: None)
+    monkeypatch.setattr(common, "_linux_cpu_name", lambda: None)
+    monkeypatch.setattr(common.sys, "platform", "linux")
+    monkeypatch.setattr(common.platform, "processor", lambda: "")
+    monkeypatch.setattr(common.platform, "machine", lambda: "x86_64")
+    assert common.cpu_name() == "x86_64"
+    monkeypatch.setattr(common.platform, "machine", lambda: "")
+    assert common.cpu_name() == "unknown CPU"
+
+
+def test_the_windows_registry_is_read_only_on_windows(monkeypatch):
+    monkeypatch.setattr(common.sys, "platform", "linux")
+    assert common._windows_cpu_name() is None
+
+
 def test_make_run_dir_names_folders_by_utc_time(tmp_path):
     local = datetime(
         2026, 12, 14, 7, 43, 0, tzinfo=timezone(timedelta(hours=5, minutes=30))

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from ohmsight.paths import REPO_ROOT
 from ohmsight.splits import FrozenSplitError, frozen_line
 from ohmsight.train import bands
 from ohmsight.train.bands import (
@@ -290,7 +291,7 @@ def test_main_applies_overrides_and_prints_the_next_step(monkeypatch, tmp_path, 
 
 
 def test_main_shows_repository_paths_relative(monkeypatch, capsys):
-    best = bands.REPO_ROOT / "runs" / "bands" / "t" / "weights" / "best.pt"
+    best = REPO_ROOT / "runs" / "bands" / "t" / "weights" / "best.pt"
     monkeypatch.setattr(bands, "train", lambda config: best)
     assert bands.main([]) == 0
     assert "WEIGHTS=runs/bands/t/weights/best.pt" in capsys.readouterr().out

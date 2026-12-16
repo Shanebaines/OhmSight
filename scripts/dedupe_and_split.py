@@ -64,6 +64,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from audit_data import IMAGE_EXTENSIONS, LAYOUT_DIRS, SPLITS
 from convert_data import COLORS, MANIFEST_COLUMNS, REPO_ROOT, Task
+from ohmsight.paths import DATA_DIR
 from ohmsight.splits import (
     FROZEN_FILE,
     TEST_FILE,
@@ -72,8 +73,8 @@ from ohmsight.splits import (
     verify_frozen_test,
 )
 
-DEFAULT_MANIFEST = REPO_ROOT / "data" / "manifest.csv"
-DEFAULT_CANONICAL = REPO_ROOT / "data" / "canonical"
+DEFAULT_MANIFEST = DATA_DIR / "manifest.csv"
+DEFAULT_CANONICAL = DATA_DIR / "canonical"
 DEFAULT_SPLITS = REPO_ROOT / "data" / "splits"
 DEFAULT_REPORT = REPO_ROOT / "reports" / "split_report.md"
 DEFAULT_EXAMPLES = REPO_ROOT / "reports" / "dedupe_examples.png"

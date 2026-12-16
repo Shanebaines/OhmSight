@@ -24,7 +24,8 @@ dev = [
     "types-pyyaml>=6.0.12.20261206",
 ]
 # Training stack: `make setup-train` (uv sync --locked --group train).
-# On Windows, PyPI's torch wheels are CPU-only; GPU training: docs/colab.md.
+# On Windows, torch and torchvision come from PyTorch's CUDA 13.2 index
+# (PyPI only has CPU builds there): see [tool.uv.sources] below.
 # No albumentations or kornia: docs/decisions/0013.
 train = [
     "mlflow>=3.18.1",
@@ -47,6 +48,20 @@ data = [
 [tool.uv]
 # `uv sync` (make setup, CI) installs these groups; train and serve are opt-in.
 default-groups = ["dev", "data"]
+
+# GPU builds of PyTorch for Windows (docs/decisions/0019-local-training.md).
+# PyPI's Windows wheels are CPU-only, so on Windows torch and torchvision come
+# from PyTorch's own CUDA 13.2 index; they still run on a machine without an
+# NVIDIA GPU, on the CPU. Linux and macOS keep PyPI's builds. The wheel is
+# about 2.1 GB: point UV_CACHE_DIR at a drive with room (docs/local_training.md).
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32'" }]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -103,6 +118,7 @@ warn_unreachable = true
 module = [
     "torch", "torch.*", "torchvision", "torchvision.*",
     "mlflow", "mlflow.*", "ultralytics", "ultralytics.*",
+    "onnx", "onnx.*", "onnxruntime", "onnxruntime.*",
 ]
 ignore_missing_imports = true
 
@@ -119,6 +135,9 @@ addopts = [
     "--cov-report=term-missing",
 ]
 xfail_strict = true
+markers = [
+    "parity: ONNX against PyTorch on the exported models; skip without them (make parity)",
+]
 
 [tool.coverage.run]
 source = ["ohmsight"]

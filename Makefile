@@ -4,7 +4,7 @@
 
 .PHONY: setup lint format typecheck test \
 	setup-train check-augmentation eval-detector band-crops eval-bands \
-	color-crops eval-color \
+	color-crops eval-color export-onnx parity disk benchmark-local train-local csv \
 	audit convert crop-samples split verify-split validate-real-world synthetic \
 	train-detector train-bands train-color eval serve web
 
@@ -16,7 +16,9 @@ setup:
 
 # Also install the training libraries (the train group: PyTorch, Ultralytics,
 # MLflow, ...). Run it instead of setup on a training machine; running setup
-# afterwards removes them again. GPU training on Colab or Kaggle: docs/colab.md.
+# afterwards removes them again. On Windows this is PyTorch's CUDA build
+# (about 2.1 GB): set UV_CACHE_DIR to a drive with room first. Training on
+# this PC: docs/local_training.md; on Colab or Kaggle: docs/colab.md.
 setup-train:
 	uv sync --locked --group train
 
@@ -141,6 +143,48 @@ train-color:
 # into runs/color/eval/<UTC time>/, not reports/.
 eval-color:
 	uv run python scripts/eval_color.py $(foreach w,$(WEIGHTS),--weights "$(w)") $(if $(SPLIT),--split $(SPLIT)) $(if $(DATA),--data $(DATA))
+
+# Export the trained models to ONNX in models/ with model_manifest.json
+# (needs `make setup-train`). Each of DETECTOR, BANDS and COLOR is a run's
+# best.pt (runs/<model>/<UTC time>/weights/best.pt); INT8=1 also writes
+# color_int8.onnx, the color classifier quantized to int8.
+export-onnx:
+	uv run python scripts/export_onnx.py --detector "$(DETECTOR)" --bands "$(BANDS)" --color "$(COLOR)" $(if $(INT8),--int8)
+
+# Check the exported models against their PyTorch weights (the parity tests;
+# they skip, saying why, without exported models or the train group).
+parity:
+	uv run pytest -m parity -v --no-cov
+
+# Where the large working files go (data/, runs/, mlruns/, models/: the
+# repository, or OHMSIGHT_WORKDIR / configs/paths.yaml), how much room each
+# stage needs and how much each drive has. Fails if no drive has enough room.
+disk:
+	uv run python scripts/disk_plan.py
+
+# Time one epoch of each model with a local profile (configs/local/<profile>/)
+# and estimate the full training: writes reports/csv/benchmark_<profile>.csv.
+# PROFILE=gpu or cpu (default: gpu if PyTorch sees a CUDA GPU). Makes the
+# synthetic images and crops first if they are missing or stale. Needs
+# `make setup-train`. docs/local_training.md.
+benchmark-local:
+	uv run python -m ohmsight.train.local benchmark $(if $(PROFILE),--profile $(PROFILE))
+
+# Train the three models on this PC, one after another, with a local profile:
+# data, detector, bands, color. Logs: runs/local/<profile>/logs/<stage>.log.
+# Resumable: Ctrl+C is safe, and running it again skips the finished stages and
+# continues the stopped one from its last epoch. Never uses the test split.
+# PROFILE=gpu or cpu (default: gpu if PyTorch sees a CUDA GPU). Run it in your
+# own terminal; docs/local_training.md.
+train-local:
+	uv run python -m ohmsight.train.local run $(if $(PROFILE),--profile $(PROFILE))
+
+# Write the training results as plain CSV files in reports/csv/: one file per
+# model with a row per epoch, and final_summary.csv with a row per model (val
+# metrics only). Uses each model's newest run, or DETECTOR, BANDS, COLOR: a
+# run folder or its weights/best.pt. Columns: docs/reports_csv.md.
+csv:
+	uv run python scripts/export_training_csv.py $(if $(DETECTOR),--run detector="$(DETECTOR)") $(if $(BANDS),--run bands="$(BANDS)") $(if $(COLOR),--run color="$(COLOR)")
 
 # Reserved for later steps.
 eval serve web:

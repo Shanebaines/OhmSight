@@ -1,9 +1,15 @@
 # Training on a free GPU: Google Colab or Kaggle
 
-Training on a laptop CPU is slow. On Windows, PyTorch from PyPI (what
-`uv.lock` installs) is a CPU-only build, so even an NVIDIA card is not used.
-On Linux, the same lock installs the CUDA build, so a free Colab or Kaggle
-notebook trains on its GPU with no change to the code.
+**Colab is optional.** The three models train on your own PC with
+`make train-local`, with an NVIDIA GPU or on the CPU, and the run can be
+stopped and resumed: see [docs/local_training.md](local_training.md). Use
+this guide only if your PC has no GPU and the CPU estimate of `make
+benchmark-local` is too long, or if you want to train somewhere else.
+
+On Linux, `uv.lock` installs PyTorch's CUDA build from PyPI, so a free Colab
+or Kaggle notebook trains on its GPU with no change to the code. (On Windows,
+the lock takes the CUDA build from PyTorch's own index; see
+[decision 0019](decisions/0019-local-training.md).)
 
 The plan for each session: get a GPU, clone the repository, install the
 `train` group, bring the data, run the `make` targets, and take the results
@@ -157,6 +163,16 @@ temperature fitted on val. `DATA=synthetic` writes
 out of `reports/`. Real numbers need band colors in
 `data/band_labels/colors.csv` ([band_labels.md](band_labels.md)).
 
+Once the three models are trained, export them to ONNX and check them
+against their PyTorch weights ([models.md](models.md)):
+
+```text
+!make export-onnx DETECTOR=runs/detector/<time>/weights/best.pt BANDS=runs/bands/<time>/weights/best.pt COLOR=runs/color/<time>/weights/best.pt
+!make parity
+```
+
+The files go to `models/`, which the next section copies home.
+
 ## 5. Take the results home
 
 The notebook's disk is wiped when the session ends. Copy the results out
@@ -207,3 +223,4 @@ artifact links open only on the notebook. The same `config.yaml` and
   `docs/decisions/0016-band-localizer.md`.
 - Why the color classifiers work this way:
   `docs/decisions/0017-color-classifier.md`.
+- Why the models are exported this way: `docs/decisions/0018-onnx-export.md`.

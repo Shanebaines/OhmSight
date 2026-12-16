@@ -1,0 +1,4 @@
+profile,model,device,imgsz,batch,amp,workers,epochs,patience,setup_seconds,epoch_seconds,peak_gpu_memory_gib,estimated_hours,run_id
+cpu,detector,CPU,416,16,false,0,100,20,17.7,38.6,,1.08,detector/20261216T061208Z
+cpu,bands,CPU,256,32,false,0,60,15,6.9,75.8,,1.27,bands/20261216T061301Z
+cpu,color,CPU,64,128,false,0,40,10,1.3,39.7,,0.44,color/20261216T061424Z

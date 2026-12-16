@@ -62,11 +62,12 @@ from convert_data import (
 from convert_data import DEFAULT_OUT as DEFAULT_CANONICAL
 from crop_samples import COPPER, GROUND, INK, NAVY, TILE_FILL, _corners
 from ohmsight.decode import format_resistance, format_tolerance
+from ohmsight.paths import DATA_DIR
 from ohmsight.splits import FROZEN_FILE, FrozenSplitError, read_split
 from ohmsight.synth import ConfigError, Sample, SynthConfig, render_sample
 
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "synth.yaml"
-DEFAULT_OUT = REPO_ROOT / "data" / "synthetic"
+DEFAULT_OUT = DATA_DIR / "synthetic"
 DEFAULT_SPLITS = REPO_ROOT / "data" / "splits"
 DEFAULT_PREVIEW = REPO_ROOT / "reports" / "synthetic_samples.png"
 SOURCE = "synthetic"

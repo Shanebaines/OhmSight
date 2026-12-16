@@ -41,6 +41,7 @@ checks on Python 3.11 and 3.12 for every push and pull request.
 | `scripts/`   | Command-line entry points                                  |
 | `data/`      | Working copies of the dataset (git-ignored)                |
 | `models/`    | Trained weights (git-ignored)                              |
+| `runs/`      | Training runs: weights, logs, plots (git-ignored)          |
 | `reports/`   | Metrics and figures produced by scripts (committed)        |
 | `docs/`      | Documentation; `docs/decisions/` records design decisions  |
 | `web/`       | React web app                                              |
@@ -53,8 +54,22 @@ _To be written._
 ## Training
 
 _To be written._ Training needs the `train` dependency group
-(`make setup-train`). With no local GPU, train on a free Colab or Kaggle GPU:
-[docs/colab.md](docs/colab.md).
+(`make setup-train`).
+
+- **On your own PC** (the main way): [docs/local_training.md](docs/local_training.md).
+  - Profiles sized to a 4 GB NVIDIA GPU or to the CPU.
+  - A benchmark that estimates the training time.
+  - A working folder (`OHMSIGHT_WORKDIR`) that keeps `data/`, `runs/`,
+    `mlruns/` and `models/` on a drive with room.
+  - `make train-local`, which trains the three models one after another
+    and can be stopped and resumed.
+- **The results as CSV.** `make csv` writes the per-epoch curves and a
+  summary of each model to `reports/csv/`. The columns are explained in
+  [docs/reports_csv.md](docs/reports_csv.md).
+- **Elsewhere (optional).** Train on a free Colab or Kaggle GPU:
+  [docs/colab.md](docs/colab.md).
+- **Exporting the trained models to ONNX**, and getting them without
+  training: [docs/models.md](docs/models.md).
 
 ## Evaluation
 
@@ -77,6 +92,8 @@ The detector and band localizer are trained with
 licensed under **AGPL-3.0**. If you distribute OhmSight together with
 Ultralytics or its trained models, or run it as a network service, the
 AGPL-3.0 terms apply to that combined work. Read them before you do either.
+Their ONNX exports (`models/detector.onnx`, `models/bands.onnx`) are trained
+models too.
 The decoder in `ohmsight/decode/` does not depend on Ultralytics.
 
 The training data has its own licenses and required credits; see

@@ -27,11 +27,13 @@ import argparse
 import dataclasses
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from ohmsight.paths import DATA_DIR
+from ohmsight.paths import SPLITS_DIR as SPLITS_DIR
 from ohmsight.splits import (
     SPLITS,
     FrozenSplitError,
@@ -40,7 +42,6 @@ from ohmsight.splits import (
 )
 from ohmsight.train.common import (
     MLRUNS_DIR,
-    REPO_ROOT,
     RUNS_DIR,
     ConfigError,
     load_config,
@@ -57,13 +58,11 @@ from ohmsight.train.yolo import (
     write_data_yaml,
 )
 
-DATA_DIR: Final = REPO_ROOT / "data"
 DERIVED_DIR: Final = DATA_DIR / "derived" / "bands"
 """Made by ``make band-crops``; never edited by hand."""
 LABELLED_DIR: Final = DATA_DIR / "band_labels"
 """Your labelled real crops: ``images/<crop id>.png`` and ``labels/<crop id>.txt``.
 No script writes here."""
-SPLITS_DIR: Final = DATA_DIR / "splits"
 CLASS_NAMES: Final = ("band",)
 HOLDOUT_EVERY: Final = 10
 """Synthetic image ``i`` is held out when ``i % HOLDOUT_EVERY`` is the last."""
@@ -268,8 +267,13 @@ def train(
     runs: Path = RUNS_DIR,
     mlruns: Path = MLRUNS_DIR,
     weights_dir: Path = PRETRAINED_DIR,
+    resume: Path | None = None,
+    on_start: Callable[[Path], None] | None = None,
 ) -> Path:
     """Train the band localizer and return the path of its best weights.
+
+    ``resume`` continues a band localizer run folder and ``on_start`` is
+    called with the run folder as soon as it exists (``train_yolo``).
 
     Raises:
         TrainingError: If Ultralytics is not installed, the data is not
@@ -283,7 +287,14 @@ def train(
         return dataset.data_yaml, dataset.summary()
 
     return train_yolo(
-        "bands", config, write_data, runs=runs, mlruns=mlruns, weights_dir=weights_dir
+        "bands",
+        config,
+        write_data,
+        runs=runs,
+        mlruns=mlruns,
+        weights_dir=weights_dir,
+        resume=resume,
+        on_start=on_start,
     )
 
 

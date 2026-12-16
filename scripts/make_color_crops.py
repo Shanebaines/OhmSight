@@ -44,6 +44,7 @@ from make_synthetic import read_boxes
 from ohmsight.color.crops import cut_band
 from ohmsight.color.whitebalance import Gains, gray_world_gains
 from ohmsight.decode.colors import Color
+from ohmsight.paths import DATA_DIR
 from ohmsight.splits import FrozenSplitError, read_split
 from ohmsight.train.bands import (
     DERIVED_DIR as BANDS_DIR,
@@ -56,9 +57,9 @@ from ohmsight.train.bands import (
 )
 from ohmsight.train.yolo import image_index, label_path
 
-DEFAULT_OUT = REPO_ROOT / "data" / "derived" / "colors"
-DEFAULT_SYNTHETIC = REPO_ROOT / "data" / "synthetic"
-DEFAULT_CANONICAL = REPO_ROOT / "data" / "canonical"
+DEFAULT_OUT = DATA_DIR / "derived" / "colors"
+DEFAULT_SYNTHETIC = DATA_DIR / "synthetic"
+DEFAULT_CANONICAL = DATA_DIR / "canonical"
 DEFAULT_SPLITS = REPO_ROOT / "data" / "splits"
 COLORS_FILE = "colors.csv"
 """In ``data/band_labels/``: ``crop_id,colors``, the colors left to right."""

@@ -57,10 +57,11 @@ from ohmsight.decode.eseries import (
     prior,
     series_for_tolerance,
 )
+from ohmsight.paths import DATA_DIR
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENV_SRC = "OHMSIGHT_SRC"
-DEFAULT_MANIFEST = REPO_ROOT / "data" / "manifest_raw.csv"
+DEFAULT_MANIFEST = DATA_DIR / "manifest_raw.csv"
 DEFAULT_REPORT = REPO_ROOT / "reports" / "data_audit.md"
 MANIFEST_COLUMNS = (
     "path",

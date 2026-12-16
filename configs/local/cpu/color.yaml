@@ -1,0 +1,28 @@
+# Local training profile "cpu": the CNN color classifier on the CPU (a 12th
+# Gen Intel Core i5-12450H, 8 cores). Read by `make train-local PROFILE=cpu`
+# and `make benchmark-local PROFILE=cpu` (ohmsight/train/local.py).
+# Every setting not marked "local" is the same as in configs/color.yaml (a
+# test checks it): the color-safe augmentation of configs/augment.yaml (hue
+# at most 0.01, no channel swaps), no mixup, the same white balance.
+# Why these values: docs/local_training.md.
+
+model: mobilenet_v3_small
+pretrained: true
+seed: 0
+device: cpu         # local
+amp: false          # local: mixed precision is for GPUs only
+
+epochs: 40          # local: the cosine schedule spans them all
+patience: 10        # local
+batch: 128          # local
+workers: 0          # local: Windows; crops load in the training process
+imgsz: 64
+
+lr: 0.001
+weight_decay: 0.0001
+label_smoothing: 0.1
+class_weights: true
+
+white_balance: none
+val: synthetic
+augment: augment

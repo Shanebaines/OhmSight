@@ -43,13 +43,14 @@ from PIL import Image, ImageOps
 
 from convert_data import REPO_ROOT, Box, yolo_line
 from make_synthetic import read_boxes
+from ohmsight.paths import DATA_DIR
 from ohmsight.splits import SPLITS, FrozenSplitError, read_split
 from ohmsight.train.bands import DERIVED_DIR, crop_id, is_holdout
 from ohmsight.train.yolo import image_index, label_path
 from ohmsight.vision.crop import LevelCrop, level_crop
 
-DEFAULT_CANONICAL = REPO_ROOT / "data" / "canonical"
-DEFAULT_SYNTHETIC = REPO_ROOT / "data" / "synthetic"
+DEFAULT_CANONICAL = DATA_DIR / "canonical"
+DEFAULT_SYNTHETIC = DATA_DIR / "synthetic"
 DEFAULT_SPLITS = REPO_ROOT / "data" / "splits"
 MARKER = "DERIVED.md"
 MARKER_TEXT = """# Derived data: band localizer crops

@@ -245,6 +245,42 @@ def test_the_learning_rate_falls_on_a_cosine():
 # --- Without PyTorch -----------------------------------------------------------------
 
 
+class FakeScaler:
+    """A gradient scaler whose scale falls on the steps given (an overflow)."""
+
+    def __init__(self, overflow_on=()):
+        self.scale, self.updates, self.overflow_on = 65536.0, 0, set(overflow_on)
+        self.stepped = []
+
+    def get_scale(self):
+        return self.scale
+
+    def step(self, optimizer):
+        self.stepped.append(optimizer)
+
+    def update(self):
+        self.updates += 1
+        if self.updates in self.overflow_on:
+            self.scale /= 2
+
+
+class Counter:
+    def __init__(self):
+        self.steps = 0
+
+    def step(self):
+        self.steps += 1
+
+
+def test_the_schedule_moves_only_with_steps_taken():
+    scaler, schedule = FakeScaler(overflow_on={1}), Counter()
+    assert color.optimizer_step(scaler, "optimizer", schedule) is False
+    assert schedule.steps == 0  # the overflowed step was skipped
+    assert color.optimizer_step(scaler, "optimizer", schedule) is True
+    assert schedule.steps == 1
+    assert scaler.stepped == ["optimizer", "optimizer"]
+
+
 def test_without_pytorch_the_install_command_is_named(monkeypatch):
     monkeypatch.setitem(sys.modules, "torch", None)
     with pytest.raises(ColorError, match="make setup-train"):
@@ -360,6 +396,8 @@ def test_training_writes_weights_results_and_the_temperature(torch, mlflow, tmp_
     with (run_dir / "results.csv").open(encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
     assert [row["epoch"] for row in rows] == ["1", "2"]
+    assert list(rows[0]) == list(color.RESULTS_COLUMNS)
+    assert 0 <= float(rows[0]["time"]) <= float(rows[1]["time"])  # seconds so far
     assert float(rows[1]["lr"]) < float(rows[0]["lr"])  # the cosine schedule
     calibration = Calibration.load(best.parent / "temperature.json")
     assert calibration.fitted_on == "synthetic holdout"
@@ -415,6 +453,140 @@ def test_training_stops_early_when_val_stops_improving(
     with (best.parent.parent / "results.csv").open(encoding="utf-8") as file:
         assert len(list(csv.DictReader(file))) == 2
     assert color.load_classifier(best).epoch == 1
+
+
+def read_rows(run_dir):
+    with (run_dir / "results.csv").open(encoding="utf-8") as file:
+        return list(csv.DictReader(file))
+
+
+def test_a_stopped_run_resumes_to_the_same_results(torch, mlflow, tmp_path):
+    derived = make_derived(tmp_path / "derived")
+    folders = {"runs": tmp_path / "runs", "mlruns": tmp_path / "mlruns"}
+    folders["weights_dir"] = tmp_path / "pretrained"
+    straight = color.train(TINY, derived=derived, log=lambda line: None, **folders)
+
+    started = []
+
+    def stop_in_epoch_two(line):
+        if line.startswith("Epoch 2/2"):  # epoch 2 is trained but not yet saved
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        color.train(
+            TINY,
+            derived=derived,
+            log=stop_in_epoch_two,
+            on_start=started.append,
+            **folders,
+        )
+    [run_dir] = started
+    assert color.load_training_state(run_dir / color.RESUME_STATE)["epoch"] == 1
+    lines, resumed_from = [], []
+    best = color.train(
+        TINY,
+        derived=derived,
+        log=lines.append,
+        resume=run_dir,
+        on_start=resumed_from.append,
+        **folders,
+    )
+    assert best == run_dir / "weights" / "best.pt"
+    assert resumed_from == [run_dir]
+    assert f"Run folder: {run_dir} (resuming from weights/resume.pt)" in lines
+    assert [line[:9] for line in lines if line.startswith("Epoch")] == ["Epoch 2/2"]
+    rows, expected = read_rows(run_dir), read_rows(straight.parent.parent)
+    assert [row["epoch"] for row in rows] == ["1", "2"]
+    assert float(rows[0]["time"]) <= float(rows[1]["time"])  # time goes on
+    for row in [*rows, *expected]:
+        del row["time"]
+    assert rows == expected
+    state = color.load_training_state(run_dir / color.RESUME_STATE)
+    assert (state["epoch"], state["finished"]) == (2, True)
+
+
+def test_a_finished_run_is_not_trained_again(torch, mlflow, tmp_path):
+    best, _ = train_tiny(tmp_path)
+    run_dir = best.parent.parent
+    lines = []
+    again = color.train(
+        TINY,
+        derived=tmp_path / "derived",
+        runs=tmp_path / "runs",
+        mlruns=tmp_path / "mlruns",
+        log=lines.append,
+        resume=run_dir,
+    )
+    assert again == best
+    assert lines[-1] == "Its training had finished already: nothing to resume."
+    assert len(mlflow["runs"]) == 1
+
+
+def test_an_early_stopped_run_resumes_to_its_calibration(torch, mlflow, tmp_path):
+    best, _ = train_tiny(tmp_path)
+    run_dir = best.parent.parent
+    state = color.load_training_state(run_dir / color.RESUME_STATE)
+    color.save_training_state(
+        run_dir / color.RESUME_STATE,
+        {**state, "epoch": 1, "stopped": True, "finished": False},
+    )
+    lines = []
+    color.train(
+        TINY,
+        derived=tmp_path / "derived",
+        runs=tmp_path / "runs",
+        mlruns=tmp_path / "mlruns",
+        log=lines.append,
+        resume=run_dir,
+    )
+    assert not [line for line in lines if line.startswith("Epoch")]
+    assert lines[-1].startswith("Best epoch")
+    assert color.load_training_state(run_dir / color.RESUME_STATE)["finished"]
+
+
+def test_a_run_without_a_training_state_cannot_resume(torch, tmp_path):
+    with pytest.raises(ColorError, match="nothing to resume"):
+        color.train(TINY, resume=tmp_path)
+    (tmp_path / "weights").mkdir()
+    torch.save({"format": "something else"}, tmp_path / color.RESUME_STATE)
+    with pytest.raises(ColorError, match="is not a color training state"):
+        color.train(TINY, resume=tmp_path)
+    assert not list((tmp_path / "weights").glob("*.partial"))
+
+
+class FakeCuda:
+    def __init__(self):
+        self.states = ["gpu0", "gpu1"]
+
+    def get_rng_state_all(self):
+        return tuple(self.states)
+
+    def set_rng_state_all(self, states):
+        self.states = list(states)
+
+
+class FakeTorch:
+    def __init__(self):
+        self.cuda = FakeCuda()
+        self.cpu = "cpu"
+
+    def get_rng_state(self):
+        return self.cpu
+
+    def set_rng_state(self, state):
+        self.cpu = state
+
+
+def test_random_states_include_every_gpu_only_on_cuda():
+    fake = FakeTorch()
+    assert color.rng_state(fake, cuda=False) == {"cpu": "cpu", "cuda": []}
+    saved = color.rng_state(fake, cuda=True)
+    assert saved == {"cpu": "cpu", "cuda": ["gpu0", "gpu1"]}
+    fake.cpu, fake.cuda.states = "moved", ["moved"]
+    color.restore_rng_state(fake, saved)
+    assert (fake.cpu, fake.cuda.states) == ("cpu", ["gpu0", "gpu1"])
+    color.restore_rng_state(fake, {"cpu": "again", "cuda": []})
+    assert (fake.cpu, fake.cuda.states) == ("again", ["gpu0", "gpu1"])
 
 
 def test_a_file_that_is_not_a_color_checkpoint_is_refused(torch, tmp_path):

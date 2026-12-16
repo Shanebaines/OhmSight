@@ -21,6 +21,7 @@ from typing import Any, Final, Literal
 
 import yaml
 
+from ohmsight.paths import PRETRAINED_DIR as PRETRAINED_DIR
 from ohmsight.train.augment import HUE_CAP
 from ohmsight.train.common import (
     INSTALL_HINT,
@@ -35,7 +36,6 @@ from ohmsight.train.common import (
     select_device,
 )
 
-PRETRAINED_DIR: Final = REPO_ROOT / "models" / "pretrained"
 IMAGE_SUFFIXES: Final = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
 
 ULTRALYTICS_HUE_STEP: Final = 1 / 180
@@ -145,6 +145,8 @@ class YoloConfig:
         imgsz: Training image size in pixels (images are letterboxed).
         batch: Images per batch.
         workers: Data-loading worker processes.
+        amp: Mixed precision (float16) on a CUDA GPU; never on the CPU,
+            whatever this says (``uses_amp``).
         augment: Ultralytics' augmentation settings.
     """
 
@@ -157,6 +159,7 @@ class YoloConfig:
     imgsz: int = 640
     batch: int = 16
     workers: int = 2
+    amp: bool = True
     augment: YoloAugment = field(default_factory=YoloAugment)
 
     def __post_init__(self) -> None:
@@ -258,6 +261,11 @@ def disable_analytics() -> None:
     events.events.enabled = False
 
 
+def uses_amp(amp: bool, device: Device) -> bool:
+    """Tell whether to train in mixed precision: asked for, and on a CUDA GPU."""
+    return amp and device.name.startswith("cuda")
+
+
 def ultralytics_device(device: Device) -> str:
     """Return Ultralytics' name for a device: ``0`` for ``cuda:0``."""
     return device.name.removeprefix("cuda:")
@@ -293,6 +301,7 @@ def train_arguments(
         "device": ultralytics_device(device),
         "seed": config.seed,
         "deterministic": True,
+        "amp": uses_amp(config.amp, device),
         "pretrained": config.pretrained,
         "project": run_dir.parent.resolve().as_posix(),
         "name": run_dir.name,
@@ -303,6 +312,10 @@ def train_arguments(
     }
 
 
+LAST_CHECKPOINT: Final = Path("weights") / "last.pt"
+"""Where Ultralytics saves a run's latest state, after every epoch."""
+
+
 def train_yolo(
     name: str,
     config: YoloConfig,
@@ -311,6 +324,8 @@ def train_yolo(
     runs: Path = RUNS_DIR,
     mlruns: Path = MLRUNS_DIR,
     weights_dir: Path = PRETRAINED_DIR,
+    resume: Path | None = None,
+    on_start: Callable[[Path], None] | None = None,
 ) -> Path:
     """Train a YOLO model and return the path of its best weights.
 
@@ -318,21 +333,31 @@ def train_yolo(
     writes the data lists into its ``data/`` with ``write_data``, then trains
     inside an MLflow run of experiment ``name``.
 
+    With ``resume``, it continues that run folder from its ``weights/last.pt``
+    instead: Ultralytics restores the epoch, the optimizer and the early
+    stopping state, and keeps the run's own settings and data lists. A run
+    whose training had finished (Ultralytics then marks ``last.pt`` as final)
+    is not trained again.
+
     Args:
         name: The model's name: run folder and MLflow experiment.
-        config: The checked config.
+        config: The checked config; when resuming, the run's own.
         write_data: Writes the data lists into the folder it is given and
             returns ``data.yaml`` and a one-line summary of the data.
         runs: The folder of all runs.
         mlruns: The local MLflow store.
         weights_dir: Where pretrained weights are kept.
+        resume: A run folder of this model to continue.
+        on_start: Called with the run folder as soon as it exists, so an
+            interrupted run can be found again.
 
     Returns:
         ``<run folder>/weights/best.pt``.
 
     Raises:
-        TrainingError: If Ultralytics is not installed or training wrote no
-            best weights. ``write_data`` may raise its own errors.
+        TrainingError: If Ultralytics is not installed, ``resume`` has no
+            ``last.pt``, or training wrote no best weights. ``write_data`` may
+            raise its own errors.
     """
     try:
         from ultralytics.models import YOLO
@@ -342,13 +367,46 @@ def train_yolo(
     seed_everything(config.seed)
     device = select_device(config.device)
     print(device.summary())
-    run_dir = make_run_dir(name, config, root=runs)
-    data_yaml, summary = write_data(run_dir / "data")
-    print(summary)
-    print(f"Run folder: {run_dir}")
-    model = YOLO(model_source(config, weights_dir))
+    if resume is None:
+        run_dir = make_run_dir(name, config, root=runs, device=device)
+        data_yaml, summary = write_data(run_dir / "data")
+        print(summary)
+        print(f"Run folder: {run_dir}")
+        if on_start is not None:
+            on_start(run_dir)
+        model = YOLO(model_source(config, weights_dir))
+        arguments = train_arguments(config, data_yaml, run_dir, device)
+    else:
+        run_dir, last = resume, resume / LAST_CHECKPOINT
+        if not last.is_file():
+            raise TrainingError(
+                f"{last} not found: the run stopped before its first epoch ended,"
+                " so there is nothing to resume"
+            )
+        print(f"Run folder: {run_dir} (resuming from {LAST_CHECKPOINT.as_posix()})")
+        if on_start is not None:
+            on_start(run_dir)
+        model = YOLO(last.as_posix())
+        checkpoint = getattr(model, "ckpt", None) or {}
+        if checkpoint.get("epoch", -1) < 0 or checkpoint.get("optimizer") is None:
+            print("Its training had finished already: nothing to resume.")
+            return best_weights(run_dir)
+        arguments = {
+            "resume": True,
+            "device": ultralytics_device(device),
+            "workers": config.workers,
+        }
     with mlflow_run(name, run_dir, config, root=mlruns):
-        model.train(**train_arguments(config, data_yaml, run_dir, device))
+        model.train(**arguments)
+    return best_weights(run_dir)
+
+
+def best_weights(run_dir: Path) -> Path:
+    """Return ``<run folder>/weights/best.pt``.
+
+    Raises:
+        TrainingError: If it does not exist.
+    """
     best = run_dir / "weights" / "best.pt"
     if not best.is_file():
         raise TrainingError(f"training ended without best weights in {best}")
