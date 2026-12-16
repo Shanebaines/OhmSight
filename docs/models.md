@@ -53,28 +53,47 @@ It runs 10 fixture images per model through both and compares the outputs:
 
 ## Use them
 
-```python
-from pathlib import Path
+From the command line, for one photo:
 
-from PIL import Image
-
-from ohmsight.color.calibration import decoder_probabilities
-from ohmsight.color.whitebalance import gray_world_gains
-from ohmsight.runtime.onnx_models import ColorModel, YoloModel
-
-models = Path("models")
-detector = YoloModel.load(models, "detector")
-colors = ColorModel.load(models, "color")
-
-photo = Image.open("photo.jpg").convert("RGB")
-boxes, scores = detector.predict(photo)  # image pixels, highest score first
-# ... level crop, YoloModel.load(models, "bands"), cut_band for each band ...
-probabilities = colors.probabilities(band_crops, gray_world_gains(photo))
-decoder_input = [decoder_probabilities(row) for row in probabilities]
+```sh
+uv run python -m ohmsight.predict photo.jpg   # --models DIR for another folder
 ```
 
-Each wrapper checks its file against the SHA-256 in the manifest when it
-opens it, and refuses a file from another export.
+It prints the resistor's box, the bands and their colors, the decode steps
+band by band, the alternatives, the confidence and the time per stage. It
+exits with 0 for a value, 1 for a failure reason and 2 if the photo or the
+models cannot be opened.
+
+In Python, `OhmSightPipeline` (`ohmsight/pipeline.py`) runs the whole
+cascade. It opens the models once; `predict` can then be called from many
+threads:
+
+```python
+from PIL import Image
+
+from ohmsight.pipeline import OhmSightPipeline
+
+pipeline = OhmSightPipeline.load()  # models/ in the working folder
+with Image.open("photo.jpg") as photo:
+    result = pipeline.predict(photo)  # EXIF orientation, RGBA, gray, any size
+if result.ok:
+    print(result.decoded.text)  # "4.7 kΩ ±5%"
+else:
+    print(result.message)  # "too few bands: found 2 on the resistor, ..."
+```
+
+The result has the resistor's box and rotation, each band (corners, color,
+probabilities, gap), the decoder's steps and alternatives, the overall
+confidence with its parts, and the time per stage in milliseconds.
+Coordinates are pixels of the photo as a viewer shows it (EXIF orientation
+applied), at full size. How the confidence is made and the failure reasons:
+[decisions/0020](decisions/0020-confidence-composition.md). For a video
+stream, `ohmsight.smoothing` votes over the last frames and locks on a
+steady value.
+
+The wrappers underneath (`YoloModel`, `ColorModel` in
+`ohmsight/runtime/onnx_models.py`) each check their file against the SHA-256
+in the manifest when they open it, and refuse a file from another export.
 
 ## Get them without training
 

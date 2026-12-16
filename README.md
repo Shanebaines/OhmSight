@@ -14,7 +14,10 @@ and a React web app.
 
 ## How it works
 
-_To be written._
+_To be written._ The stages are put together in
+[`ohmsight/pipeline.py`](ohmsight/pipeline.py). Once the models are exported,
+`uv run python -m ohmsight.predict photo.jpg` reads one photo and prints the
+decode steps ([docs/models.md](docs/models.md)).
 
 ## Getting started
 
