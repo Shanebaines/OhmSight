@@ -1,120 +1,46 @@
-"""Tests for the inference service, through FastAPI's TestClient.
+"""Tests for the inference service's HTTP routes, through FastAPI's TestClient.
 
-The pipeline is the real ``OhmSightPipeline`` with stand-in models, on drawn
-photos: a tan resistor body with colored bands on a dark green ground. The
-detector finds the tan pixels, the band localizer returns boxes where the
-bands were drawn on the level crop, and the color classifier names the color
-nearest each band crop's middle. Everything else runs for real: reading the
-upload, the EXIF orientation, the level crop, the decoder and the answer.
+The pipeline is the real ``OhmSightPipeline`` with stand-in models on drawn
+photos (standins.py). Everything else runs for real: reading the upload, the
+EXIF orientation, the level crop, the decoder and the answer.
 """
 
-import io
 import json
 import logging
 import os
 import struct
-import sys
 import zlib
 
 import numpy as np
 import pytest
 from fastapi import FastAPI, UploadFile
 from fastapi.testclient import TestClient
-from PIL import Image, ImageDraw
+from PIL import Image
+from standins import (
+    BODY_BOX,
+    GROUND,
+    MANIFEST,
+    METRICS,
+    SIZE,
+    YVRG,
+    Failing,
+    drawn,
+    encoded,
+    settings_for,
+    stand_in,
+)
 
 from ohmsight.api import app as service
-from ohmsight.api.app import REQUEST_ID_HEADER, StartupError, create_app
+from ohmsight.api import logs
+from ohmsight.api.app import StartupError, create_app
 from ohmsight.api.errors import FAILURE_CODES, ErrorCode
+from ohmsight.api.logs import REQUEST_ID_HEADER
 from ohmsight.api.openapi import predict_examples
 from ohmsight.api.schemas import ErrorResponse, PredictResponse
 from ohmsight.api.settings import ServiceSettings
 from ohmsight.api.upload import FORM_OVERHEAD, sniff
-from ohmsight.color import CLASSES
 from ohmsight.decode import Color
-from ohmsight.pipeline import Failure, OhmSightPipeline, PipelineSettings
-from ohmsight.vision.crop import MARGIN
-
-GROUND = (40, 70, 50)  # dark green
-BODY = (215, 185, 140)  # tan
-RGB = {
-    Color.BLACK: (20, 20, 20),
-    Color.BROWN: (110, 60, 20),
-    Color.RED: (200, 30, 30),
-    Color.ORANGE: (240, 130, 20),
-    Color.YELLOW: (235, 210, 40),
-    Color.GREEN: (40, 150, 60),
-    Color.BLUE: (40, 80, 200),
-    Color.VIOLET: (140, 60, 170),
-    Color.GREY: (128, 128, 128),
-    Color.WHITE: (245, 245, 245),
-    Color.GOLD: (200, 160, 60),
-    Color.SILVER: (190, 190, 200),
-}
-SPANS = ((0.15, 0.23), (0.30, 0.38), (0.45, 0.53), (0.75, 0.83))
-YVRG = (Color.YELLOW, Color.VIOLET, Color.RED, Color.GOLD)  # 4.7 kΩ ±5%
-SIZE = (400, 240)
-BODY_BOX = (100, 95, 300, 145)  # left, top, right, bottom
-
-MANIFEST = {
-    "format": "ohmsight-models-1",
-    "models": {
-        "detector": {"file": "detector.onnx", "version": "20261216T171304Z"},
-        "bands": {"file": "bands.onnx", "version": "20261216T174328Z"},
-        "color": {"file": "color.onnx", "version": "20261216T180645Z"},
-    },
-}
-METRICS = {
-    "format": "ohmsight-web-metrics-1",
-    "models": [
-        {
-            "stage": "Resistor detector",
-            "file": "detector.onnx",
-            "version": "20261216T171304Z",
-        },
-        {
-            "stage": "Band localizer",
-            "file": "bands.onnx",
-            "version": "20261216T174328Z",
-        },
-        {
-            "stage": "Color classifier",
-            "file": "color.onnx",
-            "version": "20261216T180645Z",
-        },
-    ],
-    "headline": [],
-}
-
-
-# --- Drawn photos ---------------------------------------------------------------------
-
-
-def drawn(colors=YVRG, size=SIZE, noise=False):
-    """A level tan body with bands on a dark ground (noisy if asked)."""
-    if noise:
-        rng = np.random.default_rng(0)
-        pixels = rng.integers(0, 90, (size[1], size[0], 3), dtype=np.uint8)
-        image = Image.fromarray(pixels)
-    else:
-        image = Image.new("RGB", size, GROUND)
-    draw = ImageDraw.Draw(image)
-    left, top, right, bottom = BODY_BOX
-    draw.rectangle((left, top, right - 1, bottom - 1), fill=BODY)
-    length = right - left
-    for color, (start, end) in zip(colors, SPANS, strict=True):
-        draw.rectangle(
-            (left + start * length, top, left + end * length - 1, bottom - 1),
-            fill=RGB[color],
-        )
-    return image
-
-
-def encoded(image, fmt="JPEG", **options):
-    buffer = io.BytesIO()
-    if fmt == "JPEG":
-        options = {"quality": 95, "subsampling": 0, **options}
-    image.save(buffer, fmt, **options)
-    return buffer.getvalue()
+from ohmsight.pipeline import Failure, PipelineSettings
 
 
 def noise_png(width, height):
@@ -136,129 +62,6 @@ def png_header(width, height):
 
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IEND", b"")
-
-
-# --- Stand-in models ------------------------------------------------------------------
-
-
-class TanDetector:
-    """Finds the box of the tan pixels: the drawn body."""
-
-    def predict(self, image):
-        near = np.abs(image.astype(int) - BODY).sum(axis=2) < 60
-        ys, xs = np.nonzero(near)
-        if len(xs) == 0:
-            return np.zeros((0, 4)), np.zeros(0)
-        box = [xs.min(), ys.min(), xs.max() + 1, ys.max() + 1]
-        return np.array([box], dtype=float), np.array([0.9])
-
-
-class SpanBands:
-    """Boxes where the drawn bands lie on the level crop (see test_pipeline.py)."""
-
-    def predict(self, image):
-        width, height = image.size
-        length = width / (1 + 2 * MARGIN[0])
-        boxes = [
-            (
-                width / 2 + (a - 0.5) * length,
-                0.3 * height,
-                width / 2 + (b - 0.5) * length,
-                0.7 * height,
-            )
-            for a, b in SPANS
-        ]
-        return np.array(boxes, dtype=float), np.full(len(boxes), 0.9)
-
-
-class PaletteColor:
-    """Names the color nearest each band crop's middle pixel."""
-
-    white_balance = "none"
-
-    def probabilities(self, crops, gains):
-        rows = []
-        for crop in crops:
-            middle = np.asarray(crop.convert("RGB"), dtype=float)[
-                crop.height // 2, crop.width // 2
-            ]
-            nearest = min(CLASSES, key=lambda c: float(((middle - RGB[c]) ** 2).sum()))
-            row = np.full(len(CLASSES), 0.1 / (len(CLASSES) - 1))
-            row[CLASSES.index(nearest)] = 0.9
-            rows.append(row)
-        return np.array(rows).reshape(-1, len(CLASSES))
-
-
-def stand_in(settings=None):
-    return OhmSightPipeline(
-        TanDetector(), SpanBands(), PaletteColor(), settings or PipelineSettings()
-    )
-
-
-class Failing:
-    """A pipeline that raises ``error`` on every photo."""
-
-    def __init__(self, error):
-        self.error = error
-
-    def predict(self, image):
-        raise self.error
-
-
-# --- The service ----------------------------------------------------------------------
-
-
-@pytest.fixture(autouse=True)
-def clean_environment(monkeypatch):
-    """No OHMSIGHT_API_* setting of the machine leaks into a test."""
-    for name in list(os.environ):
-        if name.startswith("OHMSIGHT_API_"):
-            monkeypatch.delenv(name)
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    models = tmp_path / "models"
-    models.mkdir()
-    (models / "model_manifest.json").write_text(json.dumps(MANIFEST), encoding="utf-8")
-    reports = tmp_path / "reports"
-    reports.mkdir()
-    metrics = reports / "model_metrics_for_web.json"
-    metrics.write_text(json.dumps(METRICS), encoding="utf-8")
-    return tmp_path
-
-
-def settings_for(workspace, **changes):
-    return ServiceSettings(
-        models_dir=workspace / "models",
-        metrics_file=workspace / "reports" / "model_metrics_for_web.json",
-        **changes,
-    )
-
-
-@pytest.fixture
-def make_client(workspace):
-    """Start the service on the workspace; returns a TestClient in use."""
-    clients = []
-
-    def make(pipeline=None, **changes):
-        app = create_app(
-            settings_for(workspace, **changes),
-            loader=lambda _: pipeline or stand_in(),
-        )
-        client = TestClient(app, raise_server_exceptions=False)
-        client.__enter__()
-        clients.append(client)
-        return client
-
-    yield make
-    for client in clients:
-        client.__exit__(None, None, None)
-
-
-@pytest.fixture
-def client(make_client):
-    return make_client()
 
 
 def post_image(client, data, name="photo.jpg", content_type="image/jpeg", **kwargs):
@@ -769,44 +572,9 @@ def test_logging_is_set_up_once(workspace):
 
     logger = logging.getLogger("ohmsight.api")
     assert len(logger.handlers) == 1
-    assert (
-        len([f for f in logger.filters if isinstance(f, service._RequestIdFilter)]) == 1
-    )
+    assert len([f for f in logger.filters if isinstance(f, logs._RequestIdFilter)]) == 1
     assert logger.level == logging.WARNING
     logger.setLevel(logging.INFO)
-
-
-# Files opened for writing, and temporary files made, while recording.
-_RECORDED: list | None = None
-_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
-
-
-def _audit(event, args):
-    if _RECORDED is None:
-        return
-    if event == "open":
-        path, mode, flags = args
-        writes = isinstance(mode, str) and any(c in mode for c in "wax+")
-        if writes or (isinstance(flags, int) and flags & _WRITE_FLAGS):
-            _RECORDED.append((event, path))
-    elif event in ("tempfile.mkstemp", "tempfile.mkdtemp", "os.mkdir"):
-        _RECORDED.append((event, args))
-
-
-sys.addaudithook(
-    _audit
-)  # audit hooks stay for the whole test run: inert unless recording
-
-
-@pytest.fixture
-def file_writes():
-    """Every file opened for writing during the test (all threads)."""
-    global _RECORDED
-    _RECORDED = []
-    try:
-        yield _RECORDED
-    finally:
-        _RECORDED = None
 
 
 def test_the_check_for_written_files_works(file_writes):

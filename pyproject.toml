@@ -54,6 +54,9 @@ serve = [
     # ohmsight.paths reads configs/paths.yaml with it.
     "pyyaml>=6.0.4",
     "uvicorn>=0.56.0",
+    # uvicorn serves WebSockets (WS /api/stream) with it; so does
+    # scripts/stream_client.py, as a client.
+    "websockets>=17.4",
 ]
 # Dataset tools in scripts/ (audit, conversion). Installed by default, see
 # [tool.uv] below and docs/decisions/0008.

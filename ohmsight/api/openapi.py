@@ -63,14 +63,17 @@ def description(settings: ServiceSettings) -> str:
         f"{megabytes(settings.max_upload_bytes)} and"
         f" {settings.max_megapixels:g} megapixels"
     )
+    stream_limit = megabytes(settings.stream_max_frame_bytes)
     return f"""
 Reads the value of a through-hole resistor from a photo. It finds the
 resistor, finds its color bands, classifies each band's color and decodes the
 color code (IEC 60062): for example yellow, violet, red, gold = 4.7 kΩ ±5%.
 
-**Privacy.** Photos are read in memory and are never written to disk, stored
-or logged. A log line holds the request ID, the outcome and the photo's size
-in pixels and bytes: never the photo, its name or its EXIF data.
+**Privacy.** Photos and stream frames are read in memory and are never
+written to disk, stored or logged. The service has no option to save them
+for improving the model: it is not implemented, so it is off. A log line
+holds the request ID, the outcome and the photo's size in pixels and bytes:
+never the photo, its name or its EXIF data.
 
 **Answers.** `POST /api/predict` answers **HTTP 200 whenever the photo was
 read**, with or without a value. `ok` is true when a value was read with
@@ -91,9 +94,33 @@ only an `error`. Every answer carries a `request_id`, also sent as the
 | `no_valid_reading` | 200 | The colors read are not a valid color code |
 | `low_confidence` | 200 | A best guess, in `value`, not to be trusted |
 | `internal_error` | 500 | The service itself failed |
+| `invalid_command` | WS | A text message of the stream that is not a command |
 
 **Coordinates** are pixels of the photo as a viewer shows it: at full size,
 with its EXIF orientation applied.
+
+**Live stream: `WS /api/stream`** (not listed below: OpenAPI does not
+describe WebSockets).
+
+- **Frames.** Send each webcam frame as a binary message holding a JPEG, at
+  most {stream_limit}. For each frame read, the answer is a JSON text
+  message: the same as `POST /api/predict`, plus `type: "result"`,
+  `frame_id` (1 for the first frame, 2 for the next, ...), `waited_ms`,
+  `smoothing` (the voted `value`, `locked` and `lock_progress`) and `frames`
+  (frames received, read, dropped, over the rate limit and rejected).
+- **Latest frame wins.** A frame that arrives while the previous one is
+  being read replaces any frame already waiting. The replaced frame is
+  counted in `frames.dropped` and never read, so the delay never grows.
+  Frames over {settings.stream_max_fps:g} a second are dropped and counted
+  in `frames.over_rate`.
+- **Commands** are text messages: `reset`, or
+  `{{"type": "settings", "lock_after": n}}` with n from 2 to 30. Each is
+  answered with `{{"type": "ack"}}`.
+- **Errors.** A frame or command that is refused gets
+  `{{"type": "error", "frame_id": ..., "error": {{"code", "message"}}}}`.
+- **Close codes.** 1000: idle for {settings.stream_idle_seconds:g} s. 1008:
+  origin not allowed. 1009: frame too large. 1011: the service failed. 1013:
+  more than {settings.max_streams} streams at once.
 
 **Examples** below use illustrative numbers, not measurements. The measured
 accuracy and speed are in `GET /api/model-info`.

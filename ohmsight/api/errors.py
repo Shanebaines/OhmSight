@@ -11,6 +11,8 @@ people. Two kinds of answers carry one:
   ``low_confidence`` the result also carries the best guess.
 
 ``internal_error`` (HTTP 500) means the service itself failed.
+``invalid_command`` answers a text message of ``WS /api/stream`` that is not
+a command it knows.
 """
 
 from collections.abc import Mapping
@@ -34,6 +36,7 @@ class ErrorCode(StrEnum):
     NO_VALID_READING = "no_valid_reading"
     LOW_CONFIDENCE = "low_confidence"
     INTERNAL_ERROR = "internal_error"
+    INVALID_COMMAND = "invalid_command"
 
 
 FAILURE_CODES: Final[Mapping[Failure, ErrorCode]] = MappingProxyType(

@@ -1,19 +1,10 @@
 """Tests for ohmsight.api.settings: the service's environment variables."""
 
-import os
-
 import pytest
 from pydantic import ValidationError
 
 from ohmsight.api.settings import DEFAULT_ORIGINS, ServiceSettings
 from ohmsight.paths import MODELS_DIR, REPORTS_DIR
-
-
-@pytest.fixture(autouse=True)
-def clean_environment(monkeypatch):
-    for name in list(os.environ):
-        if name.startswith("OHMSIGHT_API_"):
-            monkeypatch.delenv(name)
 
 
 def test_the_defaults():

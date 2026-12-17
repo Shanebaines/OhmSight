@@ -187,6 +187,89 @@ class PredictResponse(BaseModel):
     )
 
 
+class SmoothingState(BaseModel):
+    """A stream's steadied reading, from ``ohmsight.smoothing``."""
+
+    value: str | None = Field(
+        description="The voted value: while locked, the locked value; else the"
+        " value with the largest confidence-weighted vote in the window. null"
+        " if no reading in the window has a value."
+    )
+    support: float = Field(
+        description="The value's total vote weight divided by the readings in"
+        " the window, 0 to 1."
+    )
+    votes: int = Field(description="Readings in the window that gave the value.")
+    window: int = Field(description="Readings the vote looks at.")
+    locked: bool = Field(
+        description="True once the last lock_after readings all gave the same"
+        " value: the readout can stay still."
+    )
+    streak: int = Field(
+        description="Readings in a row, up to the latest, that gave the latest"
+        " one's value."
+    )
+    lock_after: int = Field(description="Readings in a row that lock the stream.")
+    lock_progress: float = Field(
+        description="streak / lock_after, at most 1: how close the stream is to"
+        " locking."
+    )
+
+
+class FrameCounts(BaseModel):
+    """What became of the frames a stream has sent so far."""
+
+    received: int = Field(description="Binary messages received.")
+    read: int = Field(description="Frames the pipeline read.")
+    dropped: int = Field(
+        description="Frames replaced by a newer one before the pipeline got to"
+        " them (latest frame wins)."
+    )
+    over_rate: int = Field(description="Frames dropped for coming too fast.")
+    rejected: int = Field(
+        description="Frames answered with an error: not a JPEG, damaged, too"
+        " many pixels or too large."
+    )
+
+
+class StreamResult(PredictResponse):
+    """A stream's answer to one frame: ``POST /api/predict``'s answer, and more."""
+
+    type: Literal["result"] = "result"
+    frame_id: int = Field(
+        description="The frame's number: 1 for the first binary message of the"
+        " connection, 2 for the next, and so on."
+    )
+    waited_ms: float = Field(
+        description="Milliseconds the frame waited for the pipeline after it"
+        " arrived; not part of timings_ms."
+    )
+    smoothing: SmoothingState
+    frames: FrameCounts
+
+
+class StreamAck(BaseModel):
+    """A stream's answer to a command."""
+
+    type: Literal["ack"] = "ack"
+    request_id: str
+    command: Literal["reset", "settings"]
+    smoothing: SmoothingState
+    frames: FrameCounts
+
+
+class StreamError(BaseModel):
+    """A stream's answer to a frame or command it refuses."""
+
+    type: Literal["error"] = "error"
+    request_id: str
+    frame_id: int | None = Field(
+        description="The frame refused; null for a refused command."
+    )
+    ok: Literal[False] = False
+    error: ErrorInfo
+
+
 class ErrorResponse(BaseModel):
     """A refused request: no result, only why."""
 

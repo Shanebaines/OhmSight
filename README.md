@@ -103,6 +103,7 @@ curl -F "image=@photo.jpg" http://127.0.0.1:8000/api/predict
 | `POST /api/predict` | Send a photo as the multipart field `image` (JPEG, PNG or WebP). The answer has the resistor's box and rotation, each band with its color probabilities, the value with its tolerance, steps and alternatives, the confidence, and the time per stage. |
 | `GET /api/health` | `status` and `uptime_seconds` |
 | `GET /api/model-info` | The models served (`models/model_manifest.json`) and the metrics measured by `make eval` (`reports/model_metrics_for_web.json`) |
+| `WS /api/stream` | Live webcam frames: see [Live stream](#live-stream) |
 
 - **Reading the answer.** `POST /api/predict` answers HTTP 200 whenever the
   photo was read. `ok` is true when a value was read with enough confidence.
@@ -112,9 +113,44 @@ curl -F "image=@photo.jpg" http://127.0.0.1:8000/api/predict
   or 413 `too_large`.
 - **Request IDs.** Every answer has a `request_id`, also sent in the
   `X-Request-ID` header, and the service's log lines carry it.
-- **Privacy.** Photos are read in memory and never written to disk, stored
-  or logged.
-- **Design.** [Decision 0023](docs/decisions/0023-inference-service.md).
+- **Privacy.** Photos and stream frames are read in memory and never written
+  to disk, stored or logged. The service has no option to save frames for
+  improving the model: it is not implemented, so it is off.
+- **Design.** [Decision 0023](docs/decisions/0023-inference-service.md) and,
+  for the stream, [decision 0024](docs/decisions/0024-websocket-frame-dropping.md).
+
+### Live stream
+
+`WS /api/stream` reads webcam frames as they come:
+
+- **Frames.** Send each frame as a binary message holding a JPEG. The
+  service answers each frame it reads with a text message holding JSON:
+  the `POST /api/predict` answer plus `type: "result"`, the `frame_id` (1 for
+  the first binary message, then 2, ...), the `smoothing` state (the voted
+  value, `locked` and `lock_progress`) and the `frames` counts.
+- **Latest frame wins.** A frame that arrives while the pipeline is busy
+  waits. A newer one replaces it, and the replaced frame is counted in
+  `frames.dropped` and gets no answer. So the delay does not grow when frames
+  come faster than the pipeline reads them.
+- **Commands** are text messages. `reset` starts the smoothing again.
+  `{"type": "settings", "lock_after": n}`, for n from 2 to 30, sets how many
+  readings in a row of one value lock the stream (default 8). Each command is
+  answered with `type: "ack"`.
+- **Limits.** A frame larger than the limit gets an error message, then the
+  stream is closed with code 1009. Frames beyond the rate limit are counted
+  in `frames.over_rate` and not read. A stream idle for too long is closed
+  with code 1000. Past the number of streams allowed at once, a new stream is
+  closed with code 1013. A page from an origin that is not allowed is
+  refused (code 1008, HTTP 403). A frame that cannot be read gets an error
+  message, and the stream goes on.
+
+`scripts/stream_client.py` streams a folder of photos as frames. It prints
+each answer, with its latency and the lock, then a summary:
+
+```sh
+make serve                                          # in one terminal
+uv run python scripts/stream_client.py <folder> --loops 10 --lock-after 5
+```
 
 Settings are environment variables:
 
@@ -126,6 +162,10 @@ Settings are environment variables:
 | `OHMSIGHT_API_MAX_MEGAPIXELS` | `40` | Most pixels in a photo, in millions |
 | `OHMSIGHT_API_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated web origins allowed to call the API from a browser; `*` is refused |
 | `OHMSIGHT_API_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
+| `OHMSIGHT_API_STREAM_MAX_FRAME_MB` | `2` | Largest stream frame, in MB of 1024 × 1024 bytes |
+| `OHMSIGHT_API_STREAM_MAX_FPS` | `15` | Frames a second a stream may send, on average |
+| `OHMSIGHT_API_STREAM_IDLE_SECONDS` | `30` | Seconds without a message before a stream is closed |
+| `OHMSIGHT_API_MAX_STREAMS` | `4` | Streams open at once |
 
 `make setup` installs the service's packages, which are in the `serve`
 dependency group. A server needs only that group:

@@ -16,6 +16,13 @@ Variable                           Meaning (default)
                                    server: ``http://localhost:5173`` and
                                    ``http://127.0.0.1:5173``); empty for none
 ``OHMSIGHT_API_LOG_LEVEL``         DEBUG, INFO, WARNING or ERROR (INFO)
+``OHMSIGHT_API_STREAM_MAX_FRAME_   Largest frame of ``WS /api/stream``, in MB
+MB``                               (2; at most 16, uvicorn's own limit)
+``OHMSIGHT_API_STREAM_MAX_FPS``    Frames a second a stream may send; more
+                                   are dropped (15)
+``OHMSIGHT_API_STREAM_IDLE_        A stream with no message for this long is
+SECONDS``                          closed (30)
+``OHMSIGHT_API_MAX_STREAMS``       Streams open at once (4)
 =================================  ==========================================
 
 The pixel limit is checked from the image's header, before its pixels are
@@ -23,6 +30,11 @@ decoded. 40 megapixels lets through a 12-megapixel phone photo and a 4K
 webcam frame with room to spare, and bounds the decoded image at about
 120 MB of memory. A photo that large is shrunk to 4096 pixels across before
 the models see it anyway (``ohmsight.pipeline.MAX_SIDE``).
+
+A webcam frame of 1920 x 1080 pixels is a few hundred kB as a JPEG, so 2 MB
+leaves room. Each stream reads one frame at a time on the CPU, so a few
+streams at once already share its cores: see
+docs/decisions/0024-websocket-frame-dropping.md.
 """
 
 import re
@@ -55,6 +67,11 @@ class ServiceSettings(BaseSettings):
         max_megapixels: Most pixels accepted, in millions.
         cors_origins: Web origins allowed to call the API from a browser.
         log_level: The service's log level.
+        stream_max_frame_mb: Largest frame of a stream, in MB.
+        stream_max_fps: Frames a second a stream may send.
+        stream_idle_seconds: Seconds without a message before a stream is
+            closed.
+        max_streams: Streams open at once.
     """
 
     model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, frozen=True)
@@ -65,6 +82,10 @@ class ServiceSettings(BaseSettings):
     max_megapixels: float = Field(default=40.0, gt=0, allow_inf_nan=False)
     cors_origins: Annotated[tuple[str, ...], NoDecode] = DEFAULT_ORIGINS
     log_level: LogLevel = "INFO"
+    stream_max_frame_mb: float = Field(default=2.0, gt=0, le=16, allow_inf_nan=False)
+    stream_max_fps: float = Field(default=15.0, gt=0, le=120, allow_inf_nan=False)
+    stream_idle_seconds: float = Field(default=30.0, gt=0, le=3600, allow_inf_nan=False)
+    max_streams: int = Field(default=4, ge=1, le=64)
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -98,6 +119,11 @@ class ServiceSettings(BaseSettings):
     def max_upload_bytes(self) -> int:
         """The largest photo accepted, in bytes."""
         return int(self.max_upload_mb * MEBIBYTE)
+
+    @property
+    def stream_max_frame_bytes(self) -> int:
+        """The largest frame of a stream, in bytes."""
+        return int(self.stream_max_frame_mb * MEBIBYTE)
 
     @property
     def max_pixels(self) -> int:

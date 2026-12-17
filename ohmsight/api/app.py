@@ -6,40 +6,44 @@ are then at http://127.0.0.1:8000/api/docs. Routes:
 - ``POST /api/predict``: a photo in, the resistor's value out.
 - ``GET /api/health``: the service is up, and for how long.
 - ``GET /api/model-info``: the models served and their measured metrics.
+- ``WS /api/stream``: live webcam frames in, a steadied reading out
+  (``ohmsight.api.stream``).
 
 The models are opened once, when the app starts (its lifespan). Without them
 the app does not start, and its error says which file is missing and how to
 get it. Photos are read in memory only (``ohmsight.api.upload``) and are
-never written to disk, stored or logged. Each request gets an ID: the
-caller's ``X-Request-ID`` if it is a safe one, else a new one. The ID is sent
-back in that header and in the body, and is written in every log line about
-the request. Settings come from ``OHMSIGHT_API_*`` environment variables
-(``ohmsight.api.settings``). Why it is built this way:
-docs/decisions/0023-inference-service.md.
+never written to disk, stored or logged. Each request gets an ID
+(``ohmsight.api.logs``): it is sent back in the ``X-Request-ID`` header and
+in the body, and is written in every log line about the request. Settings
+come from ``OHMSIGHT_API_*`` environment variables (``ohmsight.api.settings``).
+Why it is built this way: docs/decisions/0023-inference-service.md and
+0024-websocket-frame-dropping.md.
 """
 
 import json
-import logging
-import re
 import time
-import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final, Protocol
+from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
-from starlette.datastructures import Headers, MutableHeaders
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ohmsight import __version__
 from ohmsight.api import openapi
-from ohmsight.api.errors import ApiError, ErrorCode, internal_error
+from ohmsight.api.errors import ApiError
+from ohmsight.api.inference import Reader, read_photo
+from ohmsight.api.logs import (
+    LOGGER,
+    REQUEST_ID,
+    REQUEST_ID_HEADER,
+    RequestIdMiddleware,
+    configure_logging,
+)
 from ohmsight.api.schemas import (
     ErrorInfo,
     ErrorResponse,
@@ -49,29 +53,10 @@ from ohmsight.api.schemas import (
     predict_response,
 )
 from ohmsight.api.settings import ENV_PREFIX, ServiceSettings
-from ohmsight.api.upload import ImageKind, Upload, check_type, open_image, read_upload
-from ohmsight.pipeline import ImageInput, OhmSightPipeline, PipelineResult
+from ohmsight.api.stream import StreamLimits, Streams
+from ohmsight.api.upload import check_type, read_upload
+from ohmsight.pipeline import OhmSightPipeline
 from ohmsight.runtime.onnx_models import MANIFEST_FILE, ModelError
-
-LOGGER: Final = logging.getLogger("ohmsight.api")
-REQUEST_ID_HEADER: Final = "X-Request-ID"
-NO_REQUEST: Final = "-"
-"""The request ID in log lines written outside a request, such as at startup."""
-REQUEST_ID: ContextVar[str] = ContextVar("ohmsight_request_id", default=NO_REQUEST)
-"""The ID of the request being answered. Threads the pipeline runs in get a
-copy, so their log lines carry it too."""
-_SAFE_ID: Final = re.compile(r"[A-Za-z0-9._-]{1,64}")
-"""A caller's request ID is kept only if it matches: it goes into the logs."""
-LOG_FORMAT: Final = "%(asctime)s %(levelname)s %(name)s [%(request_id)s] %(message)s"
-
-
-class Reader(Protocol):
-    """What the service needs of the pipeline: ``OhmSightPipeline``, or a stand-in."""
-
-    def predict(self, image: ImageInput) -> PipelineResult:
-        """Read the resistor in an image."""
-        ...  # pragma: no cover
-
 
 Loader = Callable[[ServiceSettings], Reader]
 
@@ -88,70 +73,6 @@ def load_pipeline(settings: ServiceSettings) -> Reader:
 
 class StartupError(RuntimeError):
     """The service cannot start; the message says why and what to do."""
-
-
-class _RequestIdFilter(logging.Filter):
-    """Adds the current request's ID to each log record."""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        record.request_id = REQUEST_ID.get()
-        return True
-
-
-def configure_logging(level: str) -> None:
-    """Log the service's lines to stderr, each with its request ID.
-
-    Safe to call more than once: the filter and handler are added once.
-    """
-    LOGGER.setLevel(level)
-    if not any(isinstance(item, _RequestIdFilter) for item in LOGGER.filters):
-        LOGGER.addFilter(_RequestIdFilter())
-    if not LOGGER.handlers:
-        handler = logging.StreamHandler()
-        handler.setFormatter(logging.Formatter(LOG_FORMAT))
-        LOGGER.addHandler(handler)
-
-
-class RequestIdMiddleware:
-    """Give each HTTP request an ID, send it back, and log the request with it.
-
-    The log line has the method, path, status and time: no query string,
-    body, client address or file name.
-    """
-
-    def __init__(self, app: ASGIApp) -> None:
-        """Wrap ``app``."""
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        """Answer one ASGI connection."""
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-        given = Headers(scope=scope).get(REQUEST_ID_HEADER, "")
-        request_id = given if _SAFE_ID.fullmatch(given) else uuid.uuid4().hex
-        token = REQUEST_ID.set(request_id)
-        start = time.perf_counter()
-        status = 500  # if the app fails before it answers
-
-        async def send_with_id(message: Message) -> None:
-            nonlocal status
-            if message["type"] == "http.response.start":
-                status = message["status"]
-                MutableHeaders(scope=message).append(REQUEST_ID_HEADER, request_id)
-            await send(message)
-
-        try:
-            await self.app(scope, receive, send_with_id)
-        finally:
-            LOGGER.info(
-                "%s %s -> %d in %.0f ms",
-                scope["method"],
-                scope["path"],
-                status,
-                (time.perf_counter() - start) * 1000,
-            )
-            REQUEST_ID.reset(token)
 
 
 @dataclass(eq=False)
@@ -228,37 +149,6 @@ def metrics_match(metrics: dict[str, Any], manifest: dict[str, Any]) -> bool | N
     }
 
 
-def _read(
-    pipeline: Reader, upload: Upload, kind: ImageKind, max_pixels: int
-) -> PredictResponse:
-    """Decode the photo and run the pipeline on it (in a worker thread)."""
-    start = time.perf_counter()
-    image = open_image(upload, kind, max_pixels)
-    read_ms = (time.perf_counter() - start) * 1000
-    width, height = image.size
-    try:
-        result = pipeline.predict(image)
-    except ValueError as error:  # the pipeline cannot use this image
-        raise ApiError(
-            400, ErrorCode.INVALID_IMAGE, f"the photo cannot be read: {error}"
-        ) from error
-    except Exception as error:
-        LOGGER.exception("the pipeline failed")
-        raise internal_error() from error
-    finally:
-        image.close()
-    answer = predict_response(result, REQUEST_ID.get(), read_ms)
-    LOGGER.info(
-        "read a %s photo of %d x %d px, %d bytes: %s",
-        kind.name,
-        width,
-        height,
-        upload.size,
-        "value read" if answer.error is None else answer.error.code,
-    )
-    return answer
-
-
 def create_app(
     settings: ServiceSettings | None = None, *, loader: Loader = load_pipeline
 ) -> FastAPI:
@@ -275,6 +165,7 @@ def create_app(
     settings = settings or ServiceSettings()
     configure_logging(settings.log_level)
     service = _Service()
+    streams = Streams(StreamLimits.of(settings))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -331,9 +222,23 @@ def create_app(
         upload = await read_upload(request, settings.max_upload_bytes)
         kind = check_type(upload)
         assert service.pipeline is not None  # opened by the lifespan
-        return await run_in_threadpool(
-            _read, service.pipeline, upload, kind, settings.max_pixels
+        read = await run_in_threadpool(
+            read_photo, service.pipeline, upload, kind, settings.max_pixels
         )
+        answer = predict_response(read.result, REQUEST_ID.get(), read.read_ms)
+        LOGGER.info(
+            "read a %s photo of %d x %d px, %d bytes: %s",
+            kind.name,
+            *read.size,
+            upload.size,
+            "value read" if answer.error is None else answer.error.code,
+        )
+        return answer
+
+    @app.websocket("/api/stream")
+    async def stream(websocket: WebSocket) -> None:
+        assert service.pipeline is not None  # opened by the lifespan
+        await streams.serve(websocket, service.pipeline)
 
     @app.get(
         "/api/health",
