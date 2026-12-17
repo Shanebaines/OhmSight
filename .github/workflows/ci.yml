@@ -1,7 +1,8 @@
-# Continuous integration: lint, type-check and test the ohmsight package on
-# every push and pull request. These are the checks behind `make lint`,
-# `make typecheck` and `make test`, run as separate steps so a failure names
-# the check that failed.
+# Continuous integration on every push and pull request, in two jobs:
+# - python: lint, type-check and test the ohmsight package. These are the
+#   checks behind `make lint`, `make typecheck` and `make test`.
+# - web: lint, test and build the React app in web/.
+# Each check is its own step, so a failure names the check that failed.
 #
 # CI must never need the dataset, trained models or a GPU. It only sees
 # committed files, and data/ and models/ are git-ignored.
@@ -80,22 +81,49 @@ jobs:
             htmlcov/
           if-no-files-found: error
 
-  # --- web: PLACEHOLDER, not enabled yet ---------------------------------------
-  # The React app in web/ gets its own job in the web app step, once
-  # web/package.json and its lockfile exist. It will run separately from the
-  # python job and, like it, must not need data, models or a GPU. Planned
-  # steps: check out, set up Node, install from the lockfile, lint, type-check,
-  # test, build. Uncomment and complete it in that step:
-  #
-  # web:
-  #   name: Web app
-  #   runs-on: ubuntu-latest
-  #   timeout-minutes: 15
-  #   defaults:
-  #     run:
-  #       working-directory: web
-  #   steps:
-  #     - uses: actions/checkout@<sha> # pin like the python job
-  #       with:
-  #         persist-credentials: false
-  #     # TODO: set up Node, install, lint, type-check, test, build.
+  # The checks listed in the README's Web app section, run apart from the
+  # python job so a failure in one does not hide the other. Not run here:
+  # `npm run screenshots`, which needs an installed Edge or Chrome.
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        # Applies to the run steps only; paths given to actions (such as
+        # cache-dependency-path) stay relative to the repository root.
+        working-directory: web
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # engines in web/package.json allows Node 22.22 and later. CI tests
+          # the oldest line it allows, as the python job tests Python 3.11.
+          # When you change engines, change this too.
+          node-version: ">=22.22.0 <23"
+          # Cache npm's package downloads. The key changes when the lockfile
+          # changes.
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies from package-lock.json
+        # npm ci fails if package-lock.json is out of date with package.json.
+        run: npm ci
+
+      - name: Lint (ESLint and Prettier)
+        run: npm run lint
+
+      - name: Test (Vitest)
+        # Includes the freshness checks: web/src/api/schema.ts against
+        # web/src/api/openapi.json, and reports/web_contrast.json and .md
+        # against web/src/styles/tokens.css.
+        run: npm run test
+
+      - name: Build (type-check, then vite build)
+        run: npm run build

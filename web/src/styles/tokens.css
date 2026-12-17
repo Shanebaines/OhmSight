@@ -1,0 +1,78 @@
+/*
+ * OhmSight design tokens: the colors of the intro video (CLAUDE.md, "Design
+ * tokens"), as CSS variables. Tailwind's colors are these variables
+ * (src/index.css), so a utility such as bg-main follows the theme.
+ *
+ * The theme is the data-theme attribute of <html>: "light" or "dark". It is
+ * set before the first paint (index.html) and by the theme toggle
+ * (src/theme). Light is also the default without it.
+ *
+ * Contrast: every text, control and focus pair is listed in
+ * src/design/contrastPairs.ts and checked in both themes by the tests;
+ * npm run contrast writes the ratios to reports/web_contrast.md.
+ * Why the tokens beyond the video's four: docs/decisions/0025.
+ */
+
+/* ---- Light (the default) ---- */
+:root {
+  color-scheme: light;
+
+  /* The video's four */
+  --ground: #eef1f4;
+  --main: #12355b;
+  --ink: #14202e;
+  --accent: #e0762b;
+
+  /* Errors need a red; the video has none. */
+  --danger: #b42318;
+
+  /* Roles that differ by theme */
+  --surface: color-mix(in oklab, var(--ground) 30%, white);
+  /* Copper is 2.7:1 on the ground: too light for text, so copper text uses
+     a darker copper. */
+  --accent-ink: color-mix(in oklab, var(--accent) 55%, var(--ink));
+  --on-accent: var(--ink);
+  --focus: var(--main);
+}
+
+/* ---- Dark ---- */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ground: #0f1e2e;
+  --main: #3fa7a0;
+  --ink: #e6f0f2;
+  --accent: #f2a541;
+
+  --danger: #f97066;
+
+  --surface: color-mix(in oklab, var(--ink) 6%, var(--ground));
+  --accent-ink: var(--accent);
+  --on-accent: var(--ground);
+  --focus: var(--accent);
+}
+
+/* ---- Derived: the same formula in both themes ---- */
+:root {
+  --on-main: var(--ground);
+  --main-hover: color-mix(in oklab, var(--main) 85%, var(--ink));
+  --main-tint: color-mix(in oklab, var(--main) 12%, var(--surface));
+  --accent-hover: color-mix(in oklab, var(--accent) 85%, var(--ground));
+  --accent-tint: color-mix(in oklab, var(--accent) 16%, var(--surface));
+  --danger-tint: color-mix(in oklab, var(--danger) 12%, var(--surface));
+
+  --ink-muted: color-mix(in oklab, var(--ink) 68%, var(--ground));
+  /* Borders: line is decoration (cards, dividers); line-strong outlines
+     controls, so it keeps 3:1. */
+  --line: color-mix(in oklab, var(--ink) 14%, transparent);
+  --line-strong: color-mix(in oklab, var(--ink) 52%, var(--ground));
+  --shadow: color-mix(in oklab, var(--ink) 10%, transparent);
+
+  /* The bench-mat grid: faint lines every 48 px, stronger every 240 px. */
+  --grid-fine: color-mix(in oklab, var(--ink) 4%, transparent);
+  --grid-strong: color-mix(in oklab, var(--ink) 8%, transparent);
+
+  /* Skeleton placeholders */
+  --skeleton: color-mix(in oklab, var(--ink) 9%, var(--surface));
+  --skeleton-shine: color-mix(in oklab, var(--ink) 3%, var(--surface));
+}

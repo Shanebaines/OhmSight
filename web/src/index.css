@@ -1,0 +1,240 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+
+/* dark: utilities follow the data-theme attribute, not the OS setting
+   directly: the theme toggle can override the OS (src/theme). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Only the design tokens are colors: Tailwind's palette is switched off, so
+   every color in the app comes from src/styles/tokens.css. */
+@theme {
+  --color-*: initial;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-main: var(--main);
+  --color-main-hover: var(--main-hover);
+  --color-main-tint: var(--main-tint);
+  --color-on-main: var(--on-main);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-tint: var(--accent-tint);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-focus: var(--focus);
+
+  /* Inter for text; DM Mono for labels, values and chips. DM Mono has no
+     Greek, so its Ω comes from Inter rather than a system font. */
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'DM Mono', 'Inter Variable', ui-monospace, monospace;
+}
+
+@theme {
+  /* Motion: gentle ease-out entrances of 200 to 400 ms, staggered. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 200ms;
+  --duration-base: 300ms;
+  --duration-slow: 400ms;
+  --stagger-step: 60ms;
+
+  --shadow-card: 0 1px 2px var(--shadow), 0 8px 24px -12px var(--shadow);
+
+  --animate-enter: enter var(--duration-base) var(--ease-out-soft) both;
+  --animate-shimmer: shimmer 1600ms linear infinite;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+}
+
+@layer base {
+  html {
+    background-color: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* One focus style everywhere: a 2 px ring in the focus token, which
+     keeps 3:1 against the ground and the cards in both themes. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--accent) 35%, transparent);
+  }
+}
+
+/* The bench-mat grid: fine lines every 48 px, strong lines every 240 px,
+   both faint (see --grid-fine and --grid-strong). */
+@utility bench-grid {
+  background-color: var(--ground);
+  background-image:
+    linear-gradient(to right, var(--grid-strong) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-strong) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-fine) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-fine) 1px, transparent 1px);
+  background-size:
+    240px 240px,
+    240px 240px,
+    48px 48px,
+    48px 48px;
+}
+
+/* Entrances: add enter, and set --stagger (0, 1, 2, ...) with stagger() from
+   src/design/motion.ts to start each item a step after the one before. */
+@utility enter {
+  animation: var(--animate-enter);
+  animation-delay: calc(var(--stagger, 0) * var(--stagger-step));
+}
+
+/* Loading placeholders: a slow sheen (one pass every 1.6 s). */
+@utility skeleton {
+  background-color: var(--skeleton);
+  background-image: linear-gradient(
+    90deg,
+    var(--skeleton) 30%,
+    var(--skeleton-shine) 50%,
+    var(--skeleton) 70%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Labels: DM Mono, small capitals spacing. */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The viewfinder's copper corners (ViewfinderCorners.tsx). Each corner
+   knows its direction (--dx, --dy: -1 or 1) and slides in from outside;
+   while searching it breathes outward and back, once every 2.4 s. */
+@layer components {
+  .vf-frame {
+    position: absolute;
+    inset: var(--vf-inset, 0px);
+    pointer-events: none;
+    transition: inset var(--duration-base) var(--ease-out-soft);
+  }
+
+  .vf-frame[data-state='locked'] {
+    --vf-inset: 10px;
+  }
+
+  .vf-corner {
+    position: absolute;
+    width: var(--vf-size, 28px);
+    height: var(--vf-size, 28px);
+    border: 0 solid var(--accent);
+    animation: vf-in var(--duration-slow) var(--ease-out-soft) both;
+    animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  }
+
+  .vf-frame[data-state='searching'] .vf-corner {
+    animation:
+      vf-in var(--duration-slow) var(--ease-out-soft) both,
+      vf-breathe 2400ms ease-in-out calc(var(--duration-slow) + 200ms) infinite;
+  }
+
+  .vf-corner[data-corner='top-left'] {
+    --dx: -1;
+    --dy: -1;
+    top: 0;
+    left: 0;
+    border-top-width: var(--vf-thickness, 3px);
+    border-left-width: var(--vf-thickness, 3px);
+    border-top-left-radius: 6px;
+  }
+
+  .vf-corner[data-corner='top-right'] {
+    --dx: 1;
+    --dy: -1;
+    top: 0;
+    right: 0;
+    border-top-width: var(--vf-thickness, 3px);
+    border-right-width: var(--vf-thickness, 3px);
+    border-top-right-radius: 6px;
+  }
+
+  .vf-corner[data-corner='bottom-right'] {
+    --dx: 1;
+    --dy: 1;
+    bottom: 0;
+    right: 0;
+    border-bottom-width: var(--vf-thickness, 3px);
+    border-right-width: var(--vf-thickness, 3px);
+    border-bottom-right-radius: 6px;
+  }
+
+  .vf-corner[data-corner='bottom-left'] {
+    --dx: -1;
+    --dy: 1;
+    bottom: 0;
+    left: 0;
+    border-bottom-width: var(--vf-thickness, 3px);
+    border-left-width: var(--vf-thickness, 3px);
+    border-bottom-left-radius: 6px;
+  }
+}
+
+@keyframes vf-in {
+  from {
+    opacity: 0;
+    translate: calc(var(--dx) * 14px) calc(var(--dy) * 14px);
+  }
+}
+
+@keyframes vf-breathe {
+  50% {
+    translate: calc(var(--dx) * 4px) calc(var(--dy) * 4px);
+  }
+}
+
+/* Reduced motion: no movement anywhere. Entrances end at once in their
+   final state; loops stop. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

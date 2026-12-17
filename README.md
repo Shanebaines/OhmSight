@@ -21,7 +21,8 @@ decode steps ([docs/models.md](docs/models.md)).
 
 ## Getting started
 
-Prerequisites: Python 3.11+, [uv](https://docs.astral.sh/uv/) and GNU Make.
+Prerequisites: Python 3.11+, [uv](https://docs.astral.sh/uv/) and GNU Make;
+Node.js 22.22+ for the web app ([Web app](#web-app)).
 
 ```sh
 make setup      # create .venv from uv.lock and install the git hooks
@@ -33,7 +34,9 @@ make test       # pytest with coverage
 ```
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same
-checks on Python 3.11 and 3.12 for every push and pull request.
+checks on Python 3.11 and 3.12 for every push and pull request. A separate
+job runs the web app's lint, tests and build on Node.js 22
+([Web app](#web-app)); it does not take screenshots.
 
 ## Project layout
 
@@ -175,7 +178,63 @@ falls under AGPL-3.0: see [License](#license).
 
 ## Web app
 
-_To be written._
+`web/` is the browser app: React, TypeScript, Vite and Tailwind CSS, with
+React Router. So far it holds the design foundation (tokens, light and dark
+themes, components). The scanning screens come in later steps. Why it is
+built this way: [decision 0025](docs/decisions/0025-web-design-foundation.md).
+
+It needs Node.js 22.22 or later. Install its packages once, from
+`web/package-lock.json`:
+
+```sh
+make web-setup          # cd web && npm ci
+```
+
+Run it beside the service:
+
+```sh
+make serve              # in one terminal: the API on http://127.0.0.1:8000
+make web                # in another: the app on http://localhost:5173
+```
+
+The dev server forwards `/api`, the `WS /api/stream` included, to the
+service, so the page and the API share one origin. Set `OHMSIGHT_API_URL`
+to forward to a service elsewhere. A built app served from another origin
+calls the API at `VITE_API_BASE`, and that origin must be in
+`OHMSIGHT_API_CORS_ORIGINS`.
+
+Every component, with a small demo, is on the design page,
+<http://localhost:5173/design>. Screenshots:
+[light](docs/screenshots/design-light.png) and
+[dark](docs/screenshots/design-dark.png).
+
+- **Themes.** Light, dark or system. The theme toggle keeps the choice in
+  the browser (`localStorage`). A small script in `web/index.html` applies
+  it before the first paint, so the page never flashes the other theme.
+- **Fonts.** Inter and DM Mono come from npm (Fontsource) and are served
+  with the app; no font is fetched from another site.
+- **Contrast.** `web/src/design/contrastPairs.ts` lists each text, control
+  and focus color pair. The tests compute their WCAG contrast from
+  `web/src/styles/tokens.css` in both themes, and fail below 4.5:1 for text
+  or 3:1 for controls. The ratios are in
+  [reports/web_contrast.md](reports/web_contrast.md).
+- **API types.** `web/src/api/schema.ts` is generated from the API's OpenAPI
+  document, saved as `web/src/api/openapi.json`. After a change to the
+  API's models, run `make api-types`. Tests in Python and in the web app
+  fail while either file is out of date.
+
+Checks, in `web/`:
+
+```sh
+npm run lint            # ESLint (with jsx-a11y) and Prettier
+npm run test            # Vitest
+npm run build           # type-check, then build into web/dist/
+npm run contrast        # rewrite reports/web_contrast.json and .md
+npm run screenshots     # after a build: rewrite docs/screenshots/design-*.png
+```
+
+`npm run screenshots` drives the Microsoft Edge installed on the computer
+(set `OHMSIGHT_BROWSER=chrome` for Chrome), so it downloads no browser.
 
 ## License
 

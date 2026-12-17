@@ -1,0 +1,1767 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OhmSight API",
+    "summary": "Read a resistor's value from a photo.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/predict": {
+      "post": {
+        "tags": [
+          "read"
+        ],
+        "summary": "Read a resistor's value from a photo",
+        "description": "Send the photo as `multipart/form-data` in a field named `image`. The answer has the resistor's box, its bands with their color probabilities, the decoded value with its steps and alternatives, the confidence and the time per stage.",
+        "operationId": "predict_api_predict_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The photo (image/jpeg, image/png, image/webp), at most 8 MB and 40 megapixels."
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The photo was read: a value, or why there is none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictResponse"
+                },
+                "examples": {
+                  "value": {
+                    "summary": "A value read. Illustrative numbers, not measurements.",
+                    "value": {
+                      "request_id": "3f2b9c1e8d7a4f60b5c4d3e2f1a09b8c",
+                      "ok": true,
+                      "image": {
+                        "width": 1600,
+                        "height": 1200
+                      },
+                      "resistor": {
+                        "box": {
+                          "left": 560.0,
+                          "top": 560.0,
+                          "right": 1040.0,
+                          "bottom": 640.0
+                        },
+                        "score": 0.9,
+                        "rotation_degrees": 0.0
+                      },
+                      "other_resistors": [],
+                      "bands": [
+                        {
+                          "color": "yellow",
+                          "probabilities": {
+                            "black": 0.00454545454545455,
+                            "brown": 0.00454545454545455,
+                            "red": 0.00454545454545455,
+                            "orange": 0.00454545454545455,
+                            "yellow": 0.95,
+                            "green": 0.00454545454545455,
+                            "blue": 0.00454545454545455,
+                            "violet": 0.00454545454545455,
+                            "grey": 0.00454545454545455,
+                            "white": 0.00454545454545455,
+                            "gold": 0.00454545454545455,
+                            "silver": 0.00454545454545455
+                          },
+                          "corners": [
+                            {
+                              "x": 632.0,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 670.4,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 670.4,
+                              "y": 640.0
+                            },
+                            {
+                              "x": 632.0,
+                              "y": 640.0
+                            }
+                          ],
+                          "center": {
+                            "x": 651.2,
+                            "y": 600.0
+                          },
+                          "score": 0.9
+                        },
+                        {
+                          "color": "violet",
+                          "probabilities": {
+                            "black": 0.00454545454545455,
+                            "brown": 0.00454545454545455,
+                            "red": 0.00454545454545455,
+                            "orange": 0.00454545454545455,
+                            "yellow": 0.00454545454545455,
+                            "green": 0.00454545454545455,
+                            "blue": 0.00454545454545455,
+                            "violet": 0.95,
+                            "grey": 0.00454545454545455,
+                            "white": 0.00454545454545455,
+                            "gold": 0.00454545454545455,
+                            "silver": 0.00454545454545455
+                          },
+                          "corners": [
+                            {
+                              "x": 704.0,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 742.4,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 742.4,
+                              "y": 640.0
+                            },
+                            {
+                              "x": 704.0,
+                              "y": 640.0
+                            }
+                          ],
+                          "center": {
+                            "x": 723.2,
+                            "y": 600.0
+                          },
+                          "score": 0.9,
+                          "gap": 0.07
+                        },
+                        {
+                          "color": "red",
+                          "probabilities": {
+                            "black": 0.00454545454545455,
+                            "brown": 0.00454545454545455,
+                            "red": 0.95,
+                            "orange": 0.00454545454545455,
+                            "yellow": 0.00454545454545455,
+                            "green": 0.00454545454545455,
+                            "blue": 0.00454545454545455,
+                            "violet": 0.00454545454545455,
+                            "grey": 0.00454545454545455,
+                            "white": 0.00454545454545455,
+                            "gold": 0.00454545454545455,
+                            "silver": 0.00454545454545455
+                          },
+                          "corners": [
+                            {
+                              "x": 776.0,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 814.4,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 814.4,
+                              "y": 640.0
+                            },
+                            {
+                              "x": 776.0,
+                              "y": 640.0
+                            }
+                          ],
+                          "center": {
+                            "x": 795.2,
+                            "y": 600.0
+                          },
+                          "score": 0.9,
+                          "gap": 0.07
+                        },
+                        {
+                          "color": "gold",
+                          "probabilities": {
+                            "black": 0.00454545454545455,
+                            "brown": 0.00454545454545455,
+                            "red": 0.00454545454545455,
+                            "orange": 0.00454545454545455,
+                            "yellow": 0.00454545454545455,
+                            "green": 0.00454545454545455,
+                            "blue": 0.00454545454545455,
+                            "violet": 0.00454545454545455,
+                            "grey": 0.00454545454545455,
+                            "white": 0.00454545454545455,
+                            "gold": 0.95,
+                            "silver": 0.00454545454545455
+                          },
+                          "corners": [
+                            {
+                              "x": 920.0,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 958.4,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 958.4,
+                              "y": 640.0
+                            },
+                            {
+                              "x": 920.0,
+                              "y": 640.0
+                            }
+                          ],
+                          "center": {
+                            "x": 939.2,
+                            "y": 600.0
+                          },
+                          "score": 0.9,
+                          "gap": 0.22
+                        }
+                      ],
+                      "value": {
+                        "ohms": 4700.0,
+                        "text": "4.7 kΩ ±5%",
+                        "tolerance_percent": 5.0,
+                        "band_count": 4,
+                        "orientation": "forward",
+                        "colors": [
+                          "yellow",
+                          "violet",
+                          "red",
+                          "gold"
+                        ],
+                        "confidence": 0.9803338699980901,
+                        "unsure": false,
+                        "steps": [
+                          {
+                            "band": 0,
+                            "color": "yellow",
+                            "role": "digit",
+                            "probability": 0.95,
+                            "meaning": "digit 4",
+                            "equation": "4"
+                          },
+                          {
+                            "band": 1,
+                            "color": "violet",
+                            "role": "digit",
+                            "probability": 0.95,
+                            "meaning": "digit 7",
+                            "equation": "47"
+                          },
+                          {
+                            "band": 2,
+                            "color": "red",
+                            "role": "multiplier",
+                            "probability": 0.95,
+                            "meaning": "× 100",
+                            "equation": "47 × 100 = 4,700 Ω"
+                          },
+                          {
+                            "band": 3,
+                            "color": "gold",
+                            "role": "tolerance",
+                            "probability": 0.95,
+                            "meaning": "±5%",
+                            "equation": "4.7 kΩ ±5%"
+                          }
+                        ],
+                        "alternatives": [
+                          {
+                            "ohms": 47.0,
+                            "text": "47 Ω ±5%",
+                            "tolerance_percent": 5.0,
+                            "score": 0.004690592679416703
+                          },
+                          {
+                            "ohms": 470.0,
+                            "text": "470 Ω ±5%",
+                            "tolerance_percent": 5.0,
+                            "score": 0.004690592679416703
+                          },
+                          {
+                            "ohms": 2700.0,
+                            "text": "2.7 kΩ ±5%",
+                            "tolerance_percent": 5.0,
+                            "score": 0.004690592679416703
+                          }
+                        ]
+                      },
+                      "confidence": {
+                        "overall": 0.9393085132150572,
+                        "detector": 0.9,
+                        "bands": 0.9,
+                        "decoder": 0.9803338699980901
+                      },
+                      "timings_ms": {
+                        "read": 15.0,
+                        "prepare": 10.0,
+                        "detect": 160.0,
+                        "crop": 20.0,
+                        "bands": 35.0,
+                        "color": 5.0,
+                        "decode": 1.0,
+                        "total": 246.0
+                      }
+                    }
+                  },
+                  "low_confidence": {
+                    "summary": "A best guess: the third band could be red or orange. Illustrative numbers, not measurements.",
+                    "value": {
+                      "request_id": "3f2b9c1e8d7a4f60b5c4d3e2f1a09b8c",
+                      "ok": false,
+                      "error": {
+                        "code": "low_confidence",
+                        "message": "low confidence: best guess 4.7 kΩ ±5%; the decoder is unsure: 57% for this value, 42% for 47 kΩ ±5%"
+                      },
+                      "image": {
+                        "width": 1600,
+                        "height": 1200
+                      },
+                      "resistor": {
+                        "box": {
+                          "left": 560.0,
+                          "top": 560.0,
+                          "right": 1040.0,
+                          "bottom": 640.0
+                        },
+                        "score": 0.9,
+                        "rotation_degrees": 0.0
+                      },
+                      "other_resistors": [],
+                      "bands": [
+                        {
+                          "color": "yellow",
+                          "probabilities": {
+                            "black": 0.00454545454545455,
+                            "brown": 0.00454545454545455,
+                            "red": 0.00454545454545455,
+                            "orange": 0.00454545454545455,
+                            "yellow": 0.95,
+                            "green": 0.00454545454545455,
+                            "blue": 0.00454545454545455,
+                            "violet": 0.00454545454545455,
+                            "grey": 0.00454545454545455,
+                            "white": 0.00454545454545455,
+                            "gold": 0.00454545454545455,
+                            "silver": 0.00454545454545455
+                          },
+                          "corners": [
+                            {
+                              "x": 632.0,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 670.4,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 670.4,
+                              "y": 640.0
+                            },
+                            {
+                              "x": 632.0,
+                              "y": 640.0
+                            }
+                          ],
+                          "center": {
+                            "x": 651.2,
+                            "y": 600.0
+                          },
+                          "score": 0.9
+                        },
+                        {
+                          "color": "violet",
+                          "probabilities": {
+                            "black": 0.00454545454545455,
+                            "brown": 0.00454545454545455,
+                            "red": 0.00454545454545455,
+                            "orange": 0.00454545454545455,
+                            "yellow": 0.00454545454545455,
+                            "green": 0.00454545454545455,
+                            "blue": 0.00454545454545455,
+                            "violet": 0.95,
+                            "grey": 0.00454545454545455,
+                            "white": 0.00454545454545455,
+                            "gold": 0.00454545454545455,
+                            "silver": 0.00454545454545455
+                          },
+                          "corners": [
+                            {
+                              "x": 704.0,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 742.4,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 742.4,
+                              "y": 640.0
+                            },
+                            {
+                              "x": 704.0,
+                              "y": 640.0
+                            }
+                          ],
+                          "center": {
+                            "x": 723.2,
+                            "y": 600.0
+                          },
+                          "score": 0.9,
+                          "gap": 0.07
+                        },
+                        {
+                          "color": "red",
+                          "probabilities": {
+                            "black": 0.0045,
+                            "brown": 0.0045,
+                            "red": 0.55,
+                            "orange": 0.40499999999999997,
+                            "yellow": 0.0045,
+                            "green": 0.0045,
+                            "blue": 0.0045,
+                            "violet": 0.0045,
+                            "grey": 0.0045,
+                            "white": 0.0045,
+                            "gold": 0.0045,
+                            "silver": 0.0045
+                          },
+                          "corners": [
+                            {
+                              "x": 776.0,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 814.4,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 814.4,
+                              "y": 640.0
+                            },
+                            {
+                              "x": 776.0,
+                              "y": 640.0
+                            }
+                          ],
+                          "center": {
+                            "x": 795.2,
+                            "y": 600.0
+                          },
+                          "score": 0.9,
+                          "gap": 0.07
+                        },
+                        {
+                          "color": "gold",
+                          "probabilities": {
+                            "black": 0.00454545454545455,
+                            "brown": 0.00454545454545455,
+                            "red": 0.00454545454545455,
+                            "orange": 0.00454545454545455,
+                            "yellow": 0.00454545454545455,
+                            "green": 0.00454545454545455,
+                            "blue": 0.00454545454545455,
+                            "violet": 0.00454545454545455,
+                            "grey": 0.00454545454545455,
+                            "white": 0.00454545454545455,
+                            "gold": 0.95,
+                            "silver": 0.00454545454545455
+                          },
+                          "corners": [
+                            {
+                              "x": 920.0,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 958.4,
+                              "y": 560.0
+                            },
+                            {
+                              "x": 958.4,
+                              "y": 640.0
+                            },
+                            {
+                              "x": 920.0,
+                              "y": 640.0
+                            }
+                          ],
+                          "center": {
+                            "x": 939.2,
+                            "y": 600.0
+                          },
+                          "score": 0.9,
+                          "gap": 0.22
+                        }
+                      ],
+                      "value": {
+                        "ohms": 4700.0,
+                        "text": "4.7 kΩ ±5%",
+                        "tolerance_percent": 5.0,
+                        "band_count": 4,
+                        "orientation": "forward",
+                        "colors": [
+                          "yellow",
+                          "violet",
+                          "red",
+                          "gold"
+                        ],
+                        "confidence": 0.5673199838956978,
+                        "unsure": true,
+                        "steps": [
+                          {
+                            "band": 0,
+                            "color": "yellow",
+                            "role": "digit",
+                            "probability": 0.95,
+                            "meaning": "digit 4",
+                            "equation": "4"
+                          },
+                          {
+                            "band": 1,
+                            "color": "violet",
+                            "role": "digit",
+                            "probability": 0.95,
+                            "meaning": "digit 7",
+                            "equation": "47"
+                          },
+                          {
+                            "band": 2,
+                            "color": "red",
+                            "role": "multiplier",
+                            "probability": 0.55,
+                            "meaning": "× 100",
+                            "equation": "47 × 100 = 4,700 Ω"
+                          },
+                          {
+                            "band": 3,
+                            "color": "gold",
+                            "role": "tolerance",
+                            "probability": 0.95,
+                            "meaning": "±5%",
+                            "equation": "4.7 kΩ ±5%"
+                          }
+                        ],
+                        "alternatives": [
+                          {
+                            "ohms": 47000.0,
+                            "text": "47 kΩ ±5%",
+                            "tolerance_percent": 5.0,
+                            "score": 0.4177538063231956
+                          },
+                          {
+                            "ohms": 47.0,
+                            "text": "47 Ω ±5%",
+                            "tolerance_percent": 5.0,
+                            "score": 0.004641708959146618
+                          },
+                          {
+                            "ohms": 2700.0,
+                            "text": "2.7 kΩ ±5%",
+                            "tolerance_percent": 5.0,
+                            "score": 0.002714449683711475
+                          }
+                        ]
+                      },
+                      "confidence": {
+                        "overall": 0.7145543964640676,
+                        "detector": 0.9,
+                        "bands": 0.9,
+                        "decoder": 0.5673199838956978
+                      },
+                      "timings_ms": {
+                        "read": 15.0,
+                        "prepare": 10.0,
+                        "detect": 160.0,
+                        "crop": 20.0,
+                        "bands": 35.0,
+                        "color": 5.0,
+                        "decode": 1.0,
+                        "total": 246.0
+                      }
+                    }
+                  },
+                  "no_resistor": {
+                    "summary": "No resistor in the photo. Illustrative numbers, not measurements.",
+                    "value": {
+                      "request_id": "3f2b9c1e8d7a4f60b5c4d3e2f1a09b8c",
+                      "ok": false,
+                      "error": {
+                        "code": "no_resistor",
+                        "message": "no resistor found: no box scored 0.25 or more"
+                      },
+                      "image": {
+                        "width": 1600,
+                        "height": 1200
+                      },
+                      "other_resistors": [],
+                      "bands": [],
+                      "timings_ms": {
+                        "read": 15.0,
+                        "prepare": 10.0,
+                        "detect": 160.0,
+                        "total": 185.0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_image: the upload is not a complete photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "damaged": {
+                    "summary": "A damaged JPEG file",
+                    "value": {
+                      "request_id": "3f2b9c1e8d7a4f60b5c4d3e2f1a09b8c",
+                      "ok": false,
+                      "error": {
+                        "code": "invalid_image",
+                        "message": "the file cannot be read as a JPEG image: it is damaged or cut short"
+                      }
+                    }
+                  },
+                  "no_field": {
+                    "summary": "No image field in the form",
+                    "value": {
+                      "request_id": "3f2b9c1e8d7a4f60b5c4d3e2f1a09b8c",
+                      "ok": false,
+                      "error": {
+                        "code": "invalid_image",
+                        "message": "the form has no image field: send the photo in a field named image"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "too_large: too many bytes or pixels.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "bytes": {
+                    "summary": "Too many bytes",
+                    "value": {
+                      "request_id": "3f2b9c1e8d7a4f60b5c4d3e2f1a09b8c",
+                      "ok": false,
+                      "error": {
+                        "code": "too_large",
+                        "message": "the photo is larger than 8 MB: send a smaller one"
+                      }
+                    }
+                  },
+                  "pixels": {
+                    "summary": "Too many pixels",
+                    "value": {
+                      "request_id": "3f2b9c1e8d7a4f60b5c4d3e2f1a09b8c",
+                      "ok": false,
+                      "error": {
+                        "code": "too_large",
+                        "message": "the photo is 12000 x 9000 pixels; the limit is 40 megapixels: send a smaller one"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "invalid_image: not a JPEG, PNG or WebP photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "wrong_type": {
+                    "summary": "A text file",
+                    "value": {
+                      "request_id": "3f2b9c1e8d7a4f60b5c4d3e2f1a09b8c",
+                      "ok": false,
+                      "error": {
+                        "code": "invalid_image",
+                        "message": "the photo is sent as 'text/plain': send a JPEG, PNG or WebP image (image/jpeg, image/png, image/webp)"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the service itself failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "internal": {
+                    "summary": "The service failed",
+                    "value": {
+                      "request_id": "3f2b9c1e8d7a4f60b5c4d3e2f1a09b8c",
+                      "ok": false,
+                      "error": {
+                        "code": "internal_error",
+                        "message": "the service failed while reading this photo; its logs have the details under this request ID"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "summary": "Whether the service is up",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model-info": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "summary": "The models served and their measured metrics",
+        "description": "The manifest of the models loaded at startup, and the evaluation's metrics for the web app's Model & performance page, read from the file at each request.",
+        "operationId": "model_info_api_model_info_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelInfoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Alternative": {
+        "description": "A runner-up value.",
+        "properties": {
+          "ohms": {
+            "title": "Ohms",
+            "type": "number"
+          },
+          "text": {
+            "description": "For example \"47 kΩ ±5%\".",
+            "title": "Text",
+            "type": "string"
+          },
+          "tolerance_percent": {
+            "title": "Tolerance Percent",
+            "type": "number"
+          },
+          "tempco_ppm_per_k": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Temperature coefficient (6 bands only).",
+            "title": "Tempco Ppm Per K"
+          },
+          "score": {
+            "description": "Its share of the decoder's total score.",
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ohms",
+          "text",
+          "tolerance_percent",
+          "tempco_ppm_per_k",
+          "score"
+        ],
+        "title": "Alternative",
+        "type": "object"
+      },
+      "Band": {
+        "description": "One band found on the resistor, in order along it.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most probable color; null if colors were not classified (the pipeline stopped before)."
+          },
+          "probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "The calibrated probability of each of the 12 colors; empty if colors were not classified.",
+            "propertyNames": {
+              "$ref": "#/components/schemas/Color"
+            },
+            "title": "Probabilities",
+            "type": "object"
+          },
+          "corners": {
+            "description": "The band's box, as four corners turned with the resistor: top-left, top-right, bottom-right, bottom-left of the resistor laid level.",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "title": "Corners",
+            "type": "array"
+          },
+          "center": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "score": {
+            "description": "The band localizer's score.",
+            "title": "Score",
+            "type": "number"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Space from the previous band, as a share of the body's length; null for the first band.",
+            "title": "Gap"
+          }
+        },
+        "required": [
+          "color",
+          "probabilities",
+          "corners",
+          "center",
+          "score",
+          "gap"
+        ],
+        "title": "Band",
+        "type": "object"
+      },
+      "Box": {
+        "description": "An upright box, in pixels of the photo.",
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "number"
+          },
+          "top": {
+            "title": "Top",
+            "type": "number"
+          },
+          "right": {
+            "title": "Right",
+            "type": "number"
+          },
+          "bottom": {
+            "title": "Bottom",
+            "type": "number"
+          }
+        },
+        "required": [
+          "left",
+          "top",
+          "right",
+          "bottom"
+        ],
+        "title": "Box",
+        "type": "object"
+      },
+      "Color": {
+        "description": "The 12 band colors. Each value is the color's lowercase name.",
+        "enum": [
+          "black",
+          "brown",
+          "red",
+          "orange",
+          "yellow",
+          "green",
+          "blue",
+          "violet",
+          "grey",
+          "white",
+          "gold",
+          "silver"
+        ],
+        "title": "Color",
+        "type": "string"
+      },
+      "Confidence": {
+        "description": "The overall confidence and its three parts.\n\n``overall`` is detector^0.25 x bands^0.25 x decoder^0.5\n(docs/decisions/0020-confidence-composition.md).",
+        "properties": {
+          "overall": {
+            "title": "Overall",
+            "type": "number"
+          },
+          "detector": {
+            "title": "Detector",
+            "type": "number"
+          },
+          "bands": {
+            "description": "Geometric mean of the band scores read.",
+            "title": "Bands",
+            "type": "number"
+          },
+          "decoder": {
+            "title": "Decoder",
+            "type": "number"
+          }
+        },
+        "required": [
+          "overall",
+          "detector",
+          "bands",
+          "decoder"
+        ],
+        "title": "Confidence",
+        "type": "object"
+      },
+      "ErrorCode": {
+        "description": "Why a request gave no trusted value. The values never change.",
+        "enum": [
+          "invalid_image",
+          "too_large",
+          "no_resistor",
+          "no_color",
+          "too_small",
+          "too_few_bands",
+          "too_many_bands",
+          "no_valid_reading",
+          "low_confidence",
+          "internal_error",
+          "invalid_command"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "ErrorInfo": {
+        "description": "Why there is no trusted value: a stable code and a sentence.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "Stable: programs can rely on it."
+          },
+          "message": {
+            "description": "For people; the wording may change.",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorInfo",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "ok": {
+            "type": "boolean",
+            "const": false,
+            "title": "Ok",
+            "default": false
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "description": "A refused request: no result, only why."
+      },
+      "FrameCounts": {
+        "description": "What became of the frames a stream has sent so far.",
+        "properties": {
+          "received": {
+            "description": "Binary messages received.",
+            "title": "Received",
+            "type": "integer"
+          },
+          "read": {
+            "description": "Frames the pipeline read.",
+            "title": "Read",
+            "type": "integer"
+          },
+          "dropped": {
+            "description": "Frames replaced by a newer one before the pipeline got to them (latest frame wins).",
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "over_rate": {
+            "description": "Frames dropped for coming too fast.",
+            "title": "Over Rate",
+            "type": "integer"
+          },
+          "rejected": {
+            "description": "Frames answered with an error: not a JPEG, damaged, too many pixels or too large.",
+            "title": "Rejected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "received",
+          "read",
+          "dropped",
+          "over_rate",
+          "rejected"
+        ],
+        "title": "FrameCounts",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "uptime_seconds": {
+            "type": "number",
+            "title": "Uptime Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uptime_seconds"
+        ],
+        "title": "HealthResponse",
+        "description": "The service is up and its models are loaded."
+      },
+      "ImageSize": {
+        "description": "The photo's size, upright, in pixels.",
+        "properties": {
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ],
+        "title": "ImageSize",
+        "type": "object"
+      },
+      "ModelInfoResponse": {
+        "properties": {
+          "manifest": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Manifest",
+            "description": "models/model_manifest.json of the models loaded, as written by make export-onnx."
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics",
+            "description": "reports/model_metrics_for_web.json, as written by make eval; null if it is missing."
+          },
+          "metrics_missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics Missing",
+            "description": "Why metrics is null."
+          },
+          "metrics_match_models": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics Match Models",
+            "description": "True if the metrics were measured on the model versions loaded; null without metrics."
+          }
+        },
+        "type": "object",
+        "required": [
+          "manifest",
+          "metrics",
+          "metrics_missing",
+          "metrics_match_models"
+        ],
+        "title": "ModelInfoResponse",
+        "description": "The models served, and the metrics the evaluation measured."
+      },
+      "Orientation": {
+        "description": "The direction the bands were read in, relative to the input order.",
+        "enum": [
+          "forward",
+          "reversed"
+        ],
+        "title": "Orientation",
+        "type": "string"
+      },
+      "OtherResistor": {
+        "description": "Another resistor the detector found; not read.",
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/Box"
+          },
+          "score": {
+            "description": "The detector's score.",
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "box",
+          "score"
+        ],
+        "title": "OtherResistor",
+        "type": "object"
+      },
+      "Point": {
+        "description": "A point, in pixels of the photo.",
+        "properties": {
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "Point",
+        "type": "object"
+      },
+      "PredictResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image": {
+            "$ref": "#/components/schemas/ImageSize"
+          },
+          "resistor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Resistor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_resistors": {
+            "items": {
+              "$ref": "#/components/schemas/OtherResistor"
+            },
+            "type": "array",
+            "title": "Other Resistors"
+          },
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/Band"
+            },
+            "type": "array",
+            "title": "Bands",
+            "description": "From the left end of the resistor laid level; the decoder reads them from either end (value.orientation)."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Value"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timings_ms": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Timings Ms",
+            "description": "Milliseconds per stage that ran: read (decoding the upload), then the pipeline's prepare, detect, crop, bands, color and decode. total is read plus the pipeline's whole time."
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "ok",
+          "error",
+          "image",
+          "resistor",
+          "other_resistors",
+          "bands",
+          "value",
+          "confidence",
+          "timings_ms"
+        ],
+        "title": "PredictResponse",
+        "description": "What the service read in a photo.\n\n``ok`` is true when a value was read with enough confidence. Otherwise\n``error`` says why, and the other fields hold what was found before the\npipeline stopped; with ``low_confidence``, ``value`` is the best guess."
+      },
+      "Resistor": {
+        "description": "The resistor read: the detector's best box.",
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/Box"
+          },
+          "score": {
+            "description": "The detector's score.",
+            "title": "Score",
+            "type": "number"
+          },
+          "rotation_degrees": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Direction of the resistor's long axis, in degrees clockwise from the photo's x axis, above -90 and at most 90; null if the pipeline stopped before measuring it.",
+            "title": "Rotation Degrees"
+          }
+        },
+        "required": [
+          "box",
+          "score",
+          "rotation_degrees"
+        ],
+        "title": "Resistor",
+        "type": "object"
+      },
+      "Role": {
+        "description": "What a band means. It depends on the band's position on the resistor.",
+        "enum": [
+          "digit",
+          "multiplier",
+          "tolerance",
+          "tempco"
+        ],
+        "title": "Role",
+        "type": "string"
+      },
+      "SmoothingState": {
+        "description": "A stream's steadied reading, from ``ohmsight.smoothing``.",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The voted value: while locked, the locked value; else the value with the largest confidence-weighted vote in the window. null if no reading in the window has a value.",
+            "title": "Value"
+          },
+          "support": {
+            "description": "The value's total vote weight divided by the readings in the window, 0 to 1.",
+            "title": "Support",
+            "type": "number"
+          },
+          "votes": {
+            "description": "Readings in the window that gave the value.",
+            "title": "Votes",
+            "type": "integer"
+          },
+          "window": {
+            "description": "Readings the vote looks at.",
+            "title": "Window",
+            "type": "integer"
+          },
+          "locked": {
+            "description": "True once the last lock_after readings all gave the same value: the readout can stay still.",
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "streak": {
+            "description": "Readings in a row, up to the latest, that gave the latest one's value.",
+            "title": "Streak",
+            "type": "integer"
+          },
+          "lock_after": {
+            "description": "Readings in a row that lock the stream.",
+            "title": "Lock After",
+            "type": "integer"
+          },
+          "lock_progress": {
+            "description": "streak / lock_after, at most 1: how close the stream is to locking.",
+            "title": "Lock Progress",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "support",
+          "votes",
+          "window",
+          "locked",
+          "streak",
+          "lock_after",
+          "lock_progress"
+        ],
+        "title": "SmoothingState",
+        "type": "object"
+      },
+      "Step": {
+        "description": "How one band adds to the value.",
+        "properties": {
+          "band": {
+            "description": "The band's index in bands.",
+            "title": "Band",
+            "type": "integer"
+          },
+          "color": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "probability": {
+            "description": "The probability of this color.",
+            "title": "Probability",
+            "type": "number"
+          },
+          "meaning": {
+            "description": "For example \"digit 4\", \"× 100\" or \"±5%\".",
+            "title": "Meaning",
+            "type": "string"
+          },
+          "equation": {
+            "description": "The value so far, such as \"47\".",
+            "title": "Equation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "band",
+          "color",
+          "role",
+          "probability",
+          "meaning",
+          "equation"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "StreamAck": {
+        "description": "A stream's answer to a command.",
+        "properties": {
+          "type": {
+            "const": "ack",
+            "default": "ack",
+            "title": "Type",
+            "type": "string"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
+          "command": {
+            "enum": [
+              "reset",
+              "settings"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "smoothing": {
+            "$ref": "#/components/schemas/SmoothingState"
+          },
+          "frames": {
+            "$ref": "#/components/schemas/FrameCounts"
+          }
+        },
+        "required": [
+          "request_id",
+          "command",
+          "smoothing",
+          "frames"
+        ],
+        "title": "StreamAck",
+        "type": "object"
+      },
+      "StreamError": {
+        "description": "A stream's answer to a frame or command it refuses.",
+        "properties": {
+          "type": {
+            "const": "error",
+            "default": "error",
+            "title": "Type",
+            "type": "string"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
+          "frame_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The frame refused; null for a refused command.",
+            "title": "Frame Id"
+          },
+          "ok": {
+            "const": false,
+            "default": false,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorInfo"
+          }
+        },
+        "required": [
+          "request_id",
+          "frame_id",
+          "error"
+        ],
+        "title": "StreamError",
+        "type": "object"
+      },
+      "StreamResult": {
+        "description": "A stream's answer to one frame: ``POST /api/predict``'s answer, and more.",
+        "properties": {
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image": {
+            "$ref": "#/components/schemas/ImageSize"
+          },
+          "resistor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Resistor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_resistors": {
+            "items": {
+              "$ref": "#/components/schemas/OtherResistor"
+            },
+            "title": "Other Resistors",
+            "type": "array"
+          },
+          "bands": {
+            "description": "From the left end of the resistor laid level; the decoder reads them from either end (value.orientation).",
+            "items": {
+              "$ref": "#/components/schemas/Band"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Value"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timings_ms": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Milliseconds per stage that ran: read (decoding the upload), then the pipeline's prepare, detect, crop, bands, color and decode. total is read plus the pipeline's whole time.",
+            "title": "Timings Ms",
+            "type": "object"
+          },
+          "type": {
+            "const": "result",
+            "default": "result",
+            "title": "Type",
+            "type": "string"
+          },
+          "frame_id": {
+            "description": "The frame's number: 1 for the first binary message of the connection, 2 for the next, and so on.",
+            "title": "Frame Id",
+            "type": "integer"
+          },
+          "waited_ms": {
+            "description": "Milliseconds the frame waited for the pipeline after it arrived; not part of timings_ms.",
+            "title": "Waited Ms",
+            "type": "number"
+          },
+          "smoothing": {
+            "$ref": "#/components/schemas/SmoothingState"
+          },
+          "frames": {
+            "$ref": "#/components/schemas/FrameCounts"
+          }
+        },
+        "required": [
+          "request_id",
+          "ok",
+          "error",
+          "image",
+          "resistor",
+          "other_resistors",
+          "bands",
+          "value",
+          "confidence",
+          "timings_ms",
+          "frame_id",
+          "waited_ms",
+          "smoothing",
+          "frames"
+        ],
+        "title": "StreamResult",
+        "type": "object"
+      },
+      "Value": {
+        "description": "The decoded value, with how it was found.",
+        "properties": {
+          "ohms": {
+            "title": "Ohms",
+            "type": "number"
+          },
+          "text": {
+            "description": "The value as text, such as \"4.7 kΩ ±5%\".",
+            "title": "Text",
+            "type": "string"
+          },
+          "tolerance_percent": {
+            "title": "Tolerance Percent",
+            "type": "number"
+          },
+          "tempco_ppm_per_k": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Temperature coefficient (6 bands only).",
+            "title": "Tempco Ppm Per K"
+          },
+          "band_count": {
+            "description": "Bands in the reading, 3 to 6.",
+            "title": "Band Count",
+            "type": "integer"
+          },
+          "orientation": {
+            "$ref": "#/components/schemas/Orientation",
+            "description": "forward: read from the first band in bands; reversed: from the last."
+          },
+          "colors": {
+            "description": "The colors, in reading order.",
+            "items": {
+              "$ref": "#/components/schemas/Color"
+            },
+            "title": "Colors",
+            "type": "array"
+          },
+          "dropped_band": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Index in bands of a band left out as a likely false detection; null if none.",
+            "title": "Dropped Band"
+          },
+          "confidence": {
+            "description": "The decoder's confidence: this value's share of the score of every reading.",
+            "title": "Confidence",
+            "type": "number"
+          },
+          "unsure": {
+            "description": "True if the decoder's confidence is low or a runner-up is close behind.",
+            "title": "Unsure",
+            "type": "boolean"
+          },
+          "steps": {
+            "description": "One per band read, in reading order.",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "alternatives": {
+            "description": "Up to 3, best first.",
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ohms",
+          "text",
+          "tolerance_percent",
+          "tempco_ppm_per_k",
+          "band_count",
+          "orientation",
+          "colors",
+          "dropped_band",
+          "confidence",
+          "unsure",
+          "steps",
+          "alternatives"
+        ],
+        "title": "Value",
+        "type": "object"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "read",
+      "description": "Read a resistor in a photo."
+    },
+    {
+      "name": "service",
+      "description": "The service and its models."
+    }
+  ]
+}

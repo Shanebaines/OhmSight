@@ -1,0 +1,6 @@
+dist
+node_modules
+package-lock.json
+# Generated from the API (make api-types): not hand-formatted.
+src/api/openapi.json
+src/api/schema.ts

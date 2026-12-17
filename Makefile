@@ -7,7 +7,7 @@
 	color-crops eval-color export-onnx parity benchmark-onnx disk benchmark-local \
 	train-local csv \
 	audit convert crop-samples split verify-split validate-real-world synthetic \
-	train-detector train-bands train-color eval serve web
+	train-detector train-bands train-color eval serve web-setup web api-types
 
 # Create .venv from uv.lock (fails if the lockfile is out of date)
 # and install the git pre-commit hook.
@@ -217,6 +217,21 @@ eval:
 serve:
 	uv run uvicorn ohmsight.api.app:create_app --factory --reload --reload-dir ohmsight --host $(or $(HOST),127.0.0.1) --port $(or $(PORT),8000) --no-access-log
 
-# Reserved for a later step.
+# Install the web app's packages from web/package-lock.json (Node 22.22 or
+# later). Set npm_config_cache to a drive with room first, as for uv.
+web-setup:
+	cd web && npm ci
+
+# Run the web app's dev server on http://localhost:5173, reloading on change.
+# It forwards /api, the WebSocket stream included, to the service: run
+# make serve in another terminal (OHMSIGHT_API_URL=<url> forwards elsewhere).
+# The design system is at /design. Checks: README, Web app section.
 web:
-	@echo $@: not implemented yet
+	cd web && npm run dev
+
+# Refresh the web app's API types after a change to the API's models: write
+# web/src/api/openapi.json from ohmsight.api, then web/src/api/schema.ts
+# from it. Tests on both sides fail while either file is out of date.
+api-types:
+	uv run python scripts/export_openapi.py
+	cd web && npm run api:types
