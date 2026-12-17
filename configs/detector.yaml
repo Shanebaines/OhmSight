@@ -1,0 +1,47 @@
+# Resistor detector: Ultralytics YOLO11, trained by ohmsight/train/detector.py
+# (`make train-detector`). Why these settings:
+# docs/decisions/0015-resistor-detector.md.
+# A setting left out keeps its default (DetectorConfig); same values here.
+
+model: yolo11n      # yolo11n (fast, fine on a CPU) or yolo11s (more accurate; use a GPU)
+pretrained: true    # start from Ultralytics' COCO weights, downloaded to models/pretrained/
+seed: 0
+device: auto        # auto (a GPU if there is one), cpu, cuda or mps
+
+epochs: 100
+patience: 20        # early stopping: stop after 20 epochs without a better val score
+imgsz: 640
+batch: 16
+workers: 2
+amp: true           # mixed precision on a CUDA GPU; never used on the CPU
+
+# Add data/synthetic/ (make synthetic) to train. Val and test stay real photos.
+synthetic: false
+
+# Train images left out. These four are labelled with no resistor but do show
+# one (checked by eye; docs/decisions/0012-synthetic-images.md), so as hard
+# negatives they would teach the detector to miss resistors.
+exclude:
+  - datasets-145a3cdebd65
+  - datasets-47e71995031a
+  - datasets-49ce07bf916d
+  - datasets-62a244f20a87
+
+# Ultralytics' own augmentation settings, kept color-safe. bgr, mixup, cutmix
+# and copy_paste are always 0 (fixed in the code).
+augment:
+  # Hue change, as a share of the hue circle. The brief caps hue at 0.01, and
+  # Ultralytics turns hue in whole steps of 1/180, rounding down, so hsv_h may
+  # be at most 1/180 (about 0.0056); then the applied change is one step at most.
+  hsv_h: 0.005
+  hsv_s: 0.3        # saturation x (1 +- 0.3); Ultralytics' default is 0.7
+  hsv_v: 0.3        # brightness x (1 +- 0.3)
+  degrees: 0.0      # rotating would loosen the axis-aligned boxes
+  translate: 0.1
+  scale: 0.5
+  shear: 0.0
+  perspective: 0.0
+  flipud: 0.5       # a resistor has no up or down
+  fliplr: 0.5
+  mosaic: 1.0
+  close_mosaic: 10  # last 10 epochs without mosaic

@@ -1,0 +1,40 @@
+# Local training profile "cpu": the resistor detector on the CPU (a 12th Gen
+# Intel Core i5-12450H, 8 cores). Read by `make train-local PROFILE=cpu` and
+# `make benchmark-local PROFILE=cpu` (ohmsight/train/local.py).
+# Every setting not marked "local" is the same as in configs/detector.yaml
+# (a test checks it): the color-safe augmentation and the excluded images.
+# Why these values: docs/local_training.md.
+
+model: yolo11n
+pretrained: true
+seed: 0
+device: cpu         # local
+amp: false          # local: mixed precision is for GPUs only
+
+epochs: 100         # local: the cap; early stopping usually ends sooner
+patience: 20        # local
+imgsz: 416          # local: about 2.4 times fewer pixels than 640
+batch: 16           # local
+workers: 0          # local: Windows; images load in the training process
+
+synthetic: false
+
+exclude:
+  - datasets-145a3cdebd65
+  - datasets-47e71995031a
+  - datasets-49ce07bf916d
+  - datasets-62a244f20a87
+
+augment:
+  hsv_h: 0.005      # at most 1/180: see configs/detector.yaml
+  hsv_s: 0.3
+  hsv_v: 0.3
+  degrees: 0.0
+  translate: 0.1
+  scale: 0.5
+  shear: 0.0
+  perspective: 0.0
+  flipud: 0.5
+  fliplr: 0.5
+  mosaic: 1.0
+  close_mosaic: 10

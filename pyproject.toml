@@ -14,7 +14,11 @@ dependencies = [
 ]
 
 [dependency-groups]
+# The tests and mypy check the inference service, so dev includes serve; httpx
+# is what FastAPI's TestClient sends requests with.
 dev = [
+    { include-group = "serve" },
+    "httpx>=0.29.0",
     "hypothesis>=6.173.2",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
@@ -23,10 +27,37 @@ dev = [
     "ruff>=0.17.7",
     "types-pyyaml>=6.0.12.20261206",
 ]
-# Training stack (Ultralytics, PyTorch, ...) is added in the training steps.
-train = []
-# FastAPI service dependencies are added in the serving step.
-serve = []
+# Training stack: `make setup-train` (uv sync --locked --group train).
+# On Windows, torch and torchvision come from PyTorch's CUDA 13.2 index
+# (PyPI only has CPU builds there): see [tool.uv.sources] below.
+# No albumentations or kornia: docs/decisions/0013.
+train = [
+    "mlflow>=3.18.1",
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+    "pyyaml>=6.0.4",
+    "scikit-learn>=1.9.1",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+    "ultralytics>=8.4.236",
+]
+# The inference service, ohmsight.api (`make serve`): FastAPI and what it runs
+# the exported models with. Everything a server needs and nothing it does not;
+# a server installs it alone: uv sync --locked --no-default-groups --group serve.
+# Why: docs/decisions/0023-inference-service.md.
+serve = [
+    "fastapi>=0.168.0",
+    "onnxruntime>=1.32.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.34",
+    # ohmsight.paths reads configs/paths.yaml with it.
+    "pyyaml>=6.0.4",
+    "uvicorn>=0.56.0",
+    # uvicorn serves WebSockets (WS /api/stream) with it; so does
+    # scripts/stream_client.py, as a client.
+    "websockets>=17.4",
+]
 # Dataset tools in scripts/ (audit, conversion). Installed by default, see
 # [tool.uv] below and docs/decisions/0008.
 data = [
@@ -34,8 +65,23 @@ data = [
 ]
 
 [tool.uv]
-# `uv sync` (make setup, CI) installs these groups; train and serve are opt-in.
+# `uv sync` (make setup, CI) installs these groups; train is opt-in. serve comes
+# with dev, which includes it.
 default-groups = ["dev", "data"]
+
+# GPU builds of PyTorch for Windows (docs/decisions/0019-local-training.md).
+# PyPI's Windows wheels are CPU-only, so on Windows torch and torchvision come
+# from PyTorch's own CUDA 13.2 index; they still run on a machine without an
+# NVIDIA GPU, on the CPU. Linux and macOS keep PyPI's builds. The wheel is
+# about 2.1 GB: point UV_CACHE_DIR at a drive with room (docs/local_training.md).
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32'" }]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -86,6 +132,16 @@ files = ["ohmsight", "scripts"]
 strict = true
 warn_unreachable = true
 
+# The train group is optional: without it these imports are missing, and
+# mypy treats them as Any. With it, they are type-checked as usual.
+[[tool.mypy.overrides]]
+module = [
+    "torch", "torch.*", "torchvision", "torchvision.*",
+    "mlflow", "mlflow.*", "ultralytics", "ultralytics.*",
+    "onnx", "onnx.*", "onnxruntime", "onnxruntime.*",
+]
+ignore_missing_imports = true
+
 # --- pytest + coverage -------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -99,6 +155,9 @@ addopts = [
     "--cov-report=term-missing",
 ]
 xfail_strict = true
+markers = [
+    "parity: ONNX against PyTorch on the exported models; skip without them (make parity)",
+]
 
 [tool.coverage.run]
 source = ["ohmsight"]

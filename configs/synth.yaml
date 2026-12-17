@@ -1,0 +1,53 @@
+# OhmSight synthetic images: scripts/make_synthetic.py reads this file.
+#
+#   make synthetic                      # `count` images with `seed`
+#   make synthetic COUNT=200 SEED=1     # override both
+#
+# Writes only data/synthetic/ and reports/synthetic_samples.png. Synthetic
+# images are for training only, never for val or test. Why it works this way:
+# docs/decisions/0012-synthetic-images.md. The defaults live in
+# ohmsight/synth/config.py; a setting left out here keeps its default.
+#
+# A range is [low, high]: each image draws its own value between the two.
+# Weights are relative and need not add up to 1; a name left out has weight 0.
+# Image i depends only on the seed, i, these settings and the photo
+# backgrounds, so changing `count` keeps the first images as they were.
+
+seed: 0
+count: 2000
+image_size: [640, 480]  # width, height in pixels
+
+# --- The value -----------------------------------------------------------------
+series: {E24: 0.6, E96: 0.4}  # E96 values have 3 digits, so always 5 bands
+e24_five_band: 0.3  # share of E24 values drawn with 5 bands instead of 4
+# Decade d holds 10^d to 10^(d+1) ohms: -1 is 0.10 to 0.91 ohm (silver
+# multiplier), 6 is 1 to 9.1 Mohm. 5-band values start at decade 0 (1 ohm).
+decades: [-1, 6]
+
+# --- The resistor -----------------------------------------------------------------
+body_colors: {tan: 0.4, beige: 0.3, light_blue: 0.3}
+lead_shapes: {straight: 0.5, bent: 0.3, curved: 0.2}
+lead_metals: {bright: 0.5, dull: 0.3, warm: 0.2}
+body_length: [0.15, 0.55]  # share of the image's shorter side: far to close
+
+# --- The background -------------------------------------------------------------
+# photo crops a train image labelled with no resistor (a detector negative);
+# without such images, photo is skipped.
+backgrounds: {solid: 0.15, noise: 0.2, grid: 0.2, wood: 0.2, photo: 0.25}
+# These train images have no resistor box but do show a resistor on a
+# breadboard (checked by eye on 2026-12-14), so they are never backgrounds.
+photo_exclude:
+  - datasets-145a3cdebd65
+  - datasets-47e71995031a
+  - datasets-49ce07bf916d
+  - datasets-62a244f20a87
+
+# --- The camera ------------------------------------------------------------------
+rotation: [0, 360]  # degrees
+perspective: [0.0, 0.08]  # how far a corner may move inward: a slight tilt
+color_temperature: [2700, 7500]  # kelvin: warm lamp 2700, daylight 6500, cool LED 7500
+cast: [0.0, 0.5]  # share of the color cast left after white balance
+exposure: [0.8, 1.15]
+blur_sigma: [0.0, 1.2]  # pixels
+noise_sigma: [0.0, 6.0]  # on the 0-255 scale
+jpeg_quality: [50, 95]

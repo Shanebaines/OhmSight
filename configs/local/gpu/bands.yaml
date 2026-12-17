@@ -1,0 +1,34 @@
+# Local training profile "gpu": the band localizer on an NVIDIA GPU with
+# 4 GB (an RTX 2050). Read by `make train-local PROFILE=gpu` and
+# `make benchmark-local PROFILE=gpu` (ohmsight/train/local.py).
+# Every setting not marked "local" is the same as in configs/bands.yaml (a
+# test checks it), so the augmentation stays color-safe.
+# Why these values: docs/local_training.md.
+
+model: yolo11n
+pretrained: true
+seed: 0
+device: cuda        # local: the GPU; train-local refuses this profile without one
+amp: true           # local: mixed precision, on the GPU only
+
+epochs: 100         # local: the cap; early stopping usually ends sooner
+patience: 20        # local
+imgsz: 320          # local: level crops are at most about 280 px wide, so none shrinks
+batch: 32           # local
+workers: 0          # local: Windows; images load in the training process
+
+val: synthetic
+
+augment:
+  hsv_h: 0.005      # at most 1/180: see configs/detector.yaml
+  hsv_s: 0.3
+  hsv_v: 0.3
+  degrees: 0.0
+  translate: 0.05
+  scale: 0.2
+  shear: 0.0
+  perspective: 0.0
+  flipud: 0.5
+  fliplr: 0.5
+  mosaic: 0.0
+  close_mosaic: 0

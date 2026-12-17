@@ -62,11 +62,12 @@ from audit_data import (
     walk,
 )
 from ohmsight.decode import Color, values_to_bands
+from ohmsight.paths import DATA_DIR
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "label_map.yaml"
-DEFAULT_OUT = REPO_ROOT / "data" / "canonical"
-DEFAULT_MANIFEST = REPO_ROOT / "data" / "manifest.csv"
+DEFAULT_OUT = DATA_DIR / "canonical"
+DEFAULT_MANIFEST = DATA_DIR / "manifest.csv"
 DEFAULT_REPORT = REPO_ROOT / "reports" / "conversion_summary.md"
 DEFAULT_LICENSES = REPO_ROOT / "DATA_LICENSES.md"
 MANIFEST_COLUMNS = (

@@ -77,3 +77,32 @@ def test_read_split_refuses_every_list_once_test_changed(frozen, name):
     (frozen / "test.txt").write_text("a-000000000001\n")
     with pytest.raises(splits.FrozenSplitError, match="FROZEN TEST SPLIT CHANGED"):
         splits.read_split(frozen, name)
+
+
+def test_is_synthetic_tells_synthetic_ids_from_real_ones():
+    assert splits.is_synthetic("synthetic-0-000001")
+    assert not splits.is_synthetic("datasets-302da781faf5")
+    assert not splits.is_synthetic("a-synthetic-1")
+
+
+def test_read_split_allows_synthetic_images_in_train(frozen):
+    (frozen / "train.txt").write_text("x-1\nsynthetic-0-000001\n")
+    assert splits.read_split(frozen, "train") == ["x-1", "synthetic-0-000001"]
+
+
+def test_read_split_refuses_synthetic_images_in_val(frozen):
+    (frozen / "val.txt").write_text("y-1\nsynthetic-0-000001\nsynthetic-0-000002\n")
+    with pytest.raises(
+        splits.SyntheticSplitError,
+        match=r"SYNTHETIC IMAGE IN VAL: .* lists 2 synthetic image\(s\), such as"
+        r" synthetic-0-000001\. Synthetic images are for training only",
+    ):
+        splits.read_split(frozen, "val")
+
+
+def test_read_split_refuses_synthetic_images_in_test(tmp_path):
+    data = b"a-000000000001\nsynthetic-0-000003\n"
+    (tmp_path / "test.txt").write_bytes(data)
+    (tmp_path / "test.sha256").write_text(splits.frozen_line(data))
+    with pytest.raises(splits.SyntheticSplitError, match="SYNTHETIC IMAGE IN TEST"):
+        splits.read_split(tmp_path, "test")

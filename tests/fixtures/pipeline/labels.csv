@@ -1,0 +1,6 @@
+file,kind,value,ohms,tolerance,bands,box,made_by
+clean_1.jpg,clean,300 Ω ±5%,300,5,orange black brown gold,148.6 218.3 382.0 352.1,"ohmsight.synth seed 2027 index 0, clean settings in make_fixtures.py"
+clean_2.jpg,clean,51 kΩ ±0.1%,51000,0.1,green brown black red violet,148.1 129.9 311.6 355.7,"ohmsight.synth seed 2027 index 2, clean settings in make_fixtures.py"
+clean_3.jpg,clean,27 kΩ ±1%,27000,1,red violet black red brown,101.8 252.4 301.6 445.7,"ohmsight.synth seed 2027 index 3, clean settings in make_fixtures.py"
+hard_1.jpg,hard,91 Ω ±5%,91,5,white brown black gold,569.3 27.2 619.1 122.1,"ohmsight.synth seed 2028 index 0, hard settings in make_fixtures.py"
+hard_2.jpg,hard,68 kΩ ±10%,68000,10,blue grey orange silver,45.6 304.8 126.0 397.7,"ohmsight.synth seed 2028 index 2, hard settings in make_fixtures.py"

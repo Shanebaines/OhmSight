@@ -1,0 +1,4 @@
+profile,model,device,imgsz,batch,amp,workers,epochs,patience,setup_seconds,epoch_seconds,peak_gpu_memory_gib,estimated_hours,run_id
+gpu,detector,"NVIDIA GeForce RTX 2050, 4.0 GiB",640,16,true,0,150,30,14.0,13.9,2.18,0.58,detector/20261216T061040Z
+gpu,bands,"NVIDIA GeForce RTX 2050, 4.0 GiB",320,32,true,0,100,20,6.7,14.6,1.27,0.41,bands/20261216T061106Z
+gpu,color,"NVIDIA GeForce RTX 2050, 4.0 GiB",64,256,true,0,60,15,1.0,19.7,0.30,0.33,color/20261216T061128Z

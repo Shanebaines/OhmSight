@@ -1,0 +1,40 @@
+# Local training profile "gpu": the resistor detector on an NVIDIA GPU with
+# 4 GB (an RTX 2050). Read by `make train-local PROFILE=gpu` and
+# `make benchmark-local PROFILE=gpu` (ohmsight/train/local.py).
+# Every setting not marked "local" is the same as in configs/detector.yaml
+# (a test checks it): the color-safe augmentation and the excluded images.
+# Why these values: docs/local_training.md.
+
+model: yolo11n
+pretrained: true
+seed: 0
+device: cuda        # local: the GPU; train-local refuses this profile without one
+amp: true           # local: mixed precision, on the GPU only
+
+epochs: 150         # local: the cap; early stopping usually ends sooner
+patience: 30        # local: stop after 30 epochs without a better val score
+imgsz: 640          # local
+batch: 16           # local: fits in 4 GB with mixed precision (see the benchmark)
+workers: 0          # local: Windows; images load in the training process
+
+synthetic: false
+
+exclude:
+  - datasets-145a3cdebd65
+  - datasets-47e71995031a
+  - datasets-49ce07bf916d
+  - datasets-62a244f20a87
+
+augment:
+  hsv_h: 0.005      # at most 1/180: see configs/detector.yaml
+  hsv_s: 0.3
+  hsv_v: 0.3
+  degrees: 0.0
+  translate: 0.1
+  scale: 0.5
+  shear: 0.0
+  perspective: 0.0
+  flipud: 0.5
+  fliplr: 0.5
+  mosaic: 1.0
+  close_mosaic: 10
