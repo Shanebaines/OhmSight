@@ -39,7 +39,7 @@ checks on Python 3.11 and 3.12 for every push and pull request.
 
 | Path         | Contents                                                   |
 | ------------ | ---------------------------------------------------------- |
-| `ohmsight/`  | Python package; `ohmsight/decode/` is the decoder          |
+| `ohmsight/`  | Python package; `ohmsight/decode/` is the decoder, `ohmsight/api/` the service |
 | `configs/`   | Training and evaluation configs                            |
 | `scripts/`   | Command-line entry points                                  |
 | `data/`      | Working copies of the dataset (git-ignored)                |
@@ -87,7 +87,51 @@ measure yet and what is needed. Method:
 
 ## API
 
-_To be written._
+`make serve` runs the inference service ([`ohmsight/api/`](ohmsight/api/))
+on http://127.0.0.1:8000. It reloads when code in `ohmsight/` changes. It
+needs the exported models ([docs/models.md](docs/models.md)); without them
+it does not start, and says which file is missing. The interactive docs,
+with example answers, are at http://127.0.0.1:8000/api/docs.
+
+```sh
+make serve                      # HOST=<address> PORT=<n> to change the address
+curl -F "image=@photo.jpg" http://127.0.0.1:8000/api/predict
+```
+
+| Route | Answer |
+| --- | --- |
+| `POST /api/predict` | Send a photo as the multipart field `image` (JPEG, PNG or WebP). The answer has the resistor's box and rotation, each band with its color probabilities, the value with its tolerance, steps and alternatives, the confidence, and the time per stage. |
+| `GET /api/health` | `status` and `uptime_seconds` |
+| `GET /api/model-info` | The models served (`models/model_manifest.json`) and the metrics measured by `make eval` (`reports/model_metrics_for_web.json`) |
+
+- **Reading the answer.** `POST /api/predict` answers HTTP 200 whenever the
+  photo was read. `ok` is true when a value was read with enough confidence.
+  Otherwise `error.code` says why: `no_resistor`, `too_few_bands` or
+  `low_confidence`, for example. With `low_confidence`, `value` holds the best
+  guess. A refused upload gets an `error` only: 400 or 415 `invalid_image`,
+  or 413 `too_large`.
+- **Request IDs.** Every answer has a `request_id`, also sent in the
+  `X-Request-ID` header, and the service's log lines carry it.
+- **Privacy.** Photos are read in memory and never written to disk, stored
+  or logged.
+- **Design.** [Decision 0023](docs/decisions/0023-inference-service.md).
+
+Settings are environment variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `OHMSIGHT_API_MODELS_DIR` | `models/` of the working folder | Folder with `model_manifest.json` |
+| `OHMSIGHT_API_METRICS_FILE` | `reports/model_metrics_for_web.json` | Metrics shown by `/api/model-info` |
+| `OHMSIGHT_API_MAX_UPLOAD_MB` | `8` | Largest photo, in MB of 1024 × 1024 bytes |
+| `OHMSIGHT_API_MAX_MEGAPIXELS` | `40` | Most pixels in a photo, in millions |
+| `OHMSIGHT_API_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated web origins allowed to call the API from a browser; `*` is refused |
+| `OHMSIGHT_API_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
+
+`make setup` installs the service's packages, which are in the `serve`
+dependency group. A server needs only that group:
+`uv sync --locked --no-default-groups --group serve`. The detector and band
+localizer are trained with Ultralytics, so running the service for others
+falls under AGPL-3.0: see [License](#license).
 
 ## Web app
 

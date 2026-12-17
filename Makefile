@@ -207,6 +207,16 @@ csv:
 eval:
 	uv run python scripts/evaluate.py $(if $(RUNS),--runs $(RUNS))
 
-# Reserved for later steps.
-serve web:
+# Run the inference service (ohmsight.api) on http://127.0.0.1:8000, reloading
+# when code in ohmsight/ changes. API docs: http://127.0.0.1:8000/api/docs.
+# Needs the exported models (make export-onnx); it does not start without
+# them, and says which file is missing. Settings: OHMSIGHT_API_* environment
+# variables (README, API section). HOST=<address> and PORT=<n> override the
+# address; uvicorn's access log is off because the service logs each request
+# with its request ID instead (docs/decisions/0023-inference-service.md).
+serve:
+	uv run uvicorn ohmsight.api.app:create_app --factory --reload --reload-dir ohmsight --host $(or $(HOST),127.0.0.1) --port $(or $(PORT),8000) --no-access-log
+
+# Reserved for a later step.
+web:
 	@echo $@: not implemented yet
