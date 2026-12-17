@@ -76,7 +76,14 @@ _To be written._ Training needs the `train` dependency group
 
 ## Evaluation
 
-_To be written._
+`make eval` runs the exported models on the frozen test split and the
+real-world set, and writes the report
+[reports/evaluation.md](reports/evaluation.md), its numbers in
+`reports/metrics.json`, the worst failures in
+[reports/failures.md](reports/failures.md) and the metrics of the
+[model card](docs/MODEL_CARD.md). It tunes nothing, and says what it cannot
+measure yet and what is needed. Method:
+[decision 0021](docs/decisions/0021-evaluation.md).
 
 ## API
 

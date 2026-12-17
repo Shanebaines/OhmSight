@@ -627,6 +627,24 @@ def test_no_band_is_dropped_unless_allowed():
     assert result.decoded.band_count == 5
 
 
+def test_the_e_series_prior_can_be_left_out():
+    image, box = resistor_photo()
+    # red red brown gold, the second band 55% brown: 210 Ω is not standard.
+    second = np.zeros(len(CLASSES))
+    second[CLASSES.index(Color.BROWN)] = 0.55
+    second[CLASSES.index(Color.RED)] = 0.45
+    rows = [one_hot(Color.RED, 1.0), second, one_hot(Color.BROWN, 1.0)]
+    rows.append(one_hot(Color.GOLD, 1.0))
+
+    def read(prior):
+        settings = pl.PipelineSettings(e_series_prior=prior)
+        color = ScriptedColor(rows)
+        return pipeline_for(image, box, color=color, settings=settings).predict(image)
+
+    assert read(True).decoded.text == "220 Ω ±5%"
+    assert read(False).decoded.text == "210 Ω ±5%"
+
+
 # --- The color stage ------------------------------------------------------------------
 
 

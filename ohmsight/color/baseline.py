@@ -15,7 +15,9 @@ standard deviation, then lets the ``k`` nearest training bands vote, each
 weighted by the inverse of its distance. A small pseudo-vote for every
 color (``SMOOTHING``) keeps every probability above 0, so the log
 probabilities can serve as logits for temperature scaling. Only numpy is
-used. Why: docs/decisions/0017-color-classifier.md.
+used. ``BaselineClassifier`` puts a fitted baseline in the pipeline in place
+of the CNN, for the evaluation's classical-vs-CNN ablation. Why:
+docs/decisions/0017-color-classifier.md.
 """
 
 from collections.abc import Sequence
@@ -24,8 +26,12 @@ from typing import Final
 
 import numpy as np
 import numpy.typing as npt
+from PIL import Image
 
 from ohmsight.color import CLASSES
+from ohmsight.color.calibration import softmax
+from ohmsight.color.crops import SIZE
+from ohmsight.color.whitebalance import NO_GAINS, Gains, WhiteBalance, apply_gains
 from ohmsight.train.augment import rgb_to_lab
 
 FloatArray = npt.NDArray[np.float64]
@@ -165,3 +171,51 @@ class KnnBaseline:
     def logits(self, features: npt.ArrayLike) -> FloatArray:
         """Return log probabilities, used as logits for temperature scaling."""
         return np.log(self.probabilities(features))
+
+
+@dataclass(frozen=True)
+class BaselineClassifier:
+    """A fitted ``KnnBaseline`` with the methods of the pipeline's color classifier.
+
+    Each crop is read as in training (``ohmsight.train.color.load_band``):
+    resized to ``SIZE`` if needed and, under ``gray_world``, balanced with the
+    photo's gains. The probabilities are calibrated with the temperature
+    fitted on val.
+
+    Attributes:
+        model: The fitted baseline.
+        temperature: The temperature fitted on val.
+        white_balance: ``none`` or ``gray_world``, as the baseline was fitted.
+    """
+
+    model: KnnBaseline
+    temperature: float = 1.0
+    white_balance: WhiteBalance = "none"
+
+    def logits(
+        self, crops: Sequence[Image.Image], gains: Gains = NO_GAINS
+    ) -> FloatArray:
+        """Return the baseline's log probabilities of band crops, shape (n, 12).
+
+        Args:
+            crops: Band crops (``ohmsight.color.crops.cut_band``).
+            gains: The photo's gray-world gains; ignored under ``none``.
+        """
+        images = []
+        for crop in crops:
+            rgb = crop.convert("RGB")
+            if rgb.size != (SIZE, SIZE):
+                rgb = rgb.resize((SIZE, SIZE), Image.Resampling.BICUBIC)
+            pixels = np.asarray(rgb)
+            if self.white_balance == "gray_world":
+                pixels = apply_gains(pixels, gains)
+            images.append(pixels)
+        if not images:
+            return np.zeros((0, len(CLASSES)), dtype=np.float64)
+        return self.model.logits(features_of(images))
+
+    def probabilities(
+        self, crops: Sequence[Image.Image], gains: Gains = NO_GAINS
+    ) -> FloatArray:
+        """Return calibrated probabilities of band crops: softmax(logits / T)."""
+        return softmax(self.logits(crops, gains), self.temperature)

@@ -322,9 +322,13 @@ def _score(
     bands: Sequence[_Band],
     reading: _Reading,
     groups: dict[_Key, _Group],
-    priors: dict[tuple[int, Color | None], float],
+    priors: dict[tuple[int, Color | None], float] | None,
 ) -> None:
-    """Score every combination of one reading and add it to its value's group."""
+    """Score every combination of one reading and add it to its value's group.
+
+    ``priors`` caches the E-series prior of each value; None leaves the prior
+    out (every value weighs 1).
+    """
     layout = BAND_LAYOUTS[len(reading.indices)]
     last = len(layout) - 1
     options: list[list[_Option]] = []
@@ -362,18 +366,7 @@ def _score(
             exponent = zeros + _EXPONENT[multiplier[0]]
             with_multiplier = digits_weight * multiplier[2]
             for tolerance in tolerances:
-                # The prior depends on the digits only: a value that is
-                # standard in one decade is standard in all of them.
-                value_prior = priors.get((stripped, tolerance[0]))
-                if value_prior is None:
-                    percent = (
-                        NO_BAND_TOLERANCE
-                        if tolerance[0] is None
-                        else TOLERANCE[tolerance[0]]
-                    )
-                    value_prior = priors[stripped, tolerance[0]] = prior(
-                        stripped, percent
-                    )
+                value_prior = _value_prior(priors, stripped, tolerance[0])
                 with_tolerance = with_multiplier * tolerance[2] * value_prior
                 for tempco in tempcos:
                     score = with_tolerance * tempco[2]
@@ -392,6 +385,25 @@ def _score(
                             group.best_score = score
                             group.reading = reading
                             group.combination = (*digits, multiplier, tolerance, tempco)
+
+
+def _value_prior(
+    priors: dict[tuple[int, Color | None], float] | None,
+    stripped: int,
+    tolerance: Color | None,
+) -> float:
+    """The E-series prior of a value, from the cache if it is there; 1 if None.
+
+    The prior depends on the digits only: a value that is standard in one
+    decade is standard in all of them.
+    """
+    if priors is None:
+        return 1.0
+    cached = priors.get((stripped, tolerance))
+    if cached is None:
+        percent = NO_BAND_TOLERANCE if tolerance is None else TOLERANCE[tolerance]
+        cached = priors[stripped, tolerance] = prior(stripped, percent)
+    return cached
 
 
 def _metallic_factor(color: Color) -> float:
@@ -448,7 +460,10 @@ def _steps(group: _Group) -> tuple[DecodeStep, ...]:
 
 
 def decode(
-    bands: Sequence[ObservedBand | Probabilities], *, allow_drop: bool = False
+    bands: Sequence[ObservedBand | Probabilities],
+    *,
+    allow_drop: bool = False,
+    e_series_prior: bool = True,
 ) -> DecodeResult:
     """Decode a resistor from the color probabilities of its bands.
 
@@ -458,6 +473,8 @@ def decode(
             color probabilities when the gaps are unknown.
         allow_drop: Also try leaving out one band whose most likely color has
             a probability below DROP_BELOW_CONFIDENCE.
+        e_series_prior: Weigh each value by its E-series prior (step 3).
+            False leaves the prior out, for the evaluation's ablation only.
 
     Returns:
         The most likely value, with confidence, alternatives and steps.
@@ -471,7 +488,9 @@ def decode(
     """
     prepared = _prepare(bands)
     groups: dict[_Key, _Group] = {}
-    priors: dict[tuple[int, Color | None], float] = {}
+    priors: dict[tuple[int, Color | None], float] | None = (
+        {} if e_series_prior else None
+    )
     for reading in _readings(prepared, allow_drop):
         _score(prepared, reading, groups, priors)
     if not groups:

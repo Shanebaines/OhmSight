@@ -15,6 +15,7 @@ from ohmsight.eval.detection import (
     box_iou,
     evaluate,
     match,
+    operating_point,
 )
 
 BOX = [10, 10, 40, 40]
@@ -143,3 +144,46 @@ def test_evaluate_needs_a_labelled_box():
 def test_boxes_and_scores_must_match():
     with pytest.raises(ValueError, match="2 predicted boxes but 1 scores"):
         ImageBoxes.of([], [BOX, BOX], [0.5])
+
+
+# --- A fixed operating point ---------------------------------------------------------
+
+
+def test_operating_point_of_the_fixture_by_hand():
+    # Kept at 0.75: a (hit) and b (hit at IoU 2/3 >= 0.5); c's 0.7 is dropped.
+    point = operating_point(fixture_images(), 0.75)
+    assert (point.true_positives, point.false_positives, point.misses) == (2, 0, 1)
+    assert point.negatives_with_detection == 0
+    assert point.precision == 1.0
+    assert point.recall == pytest.approx(2 / 3)
+    assert point.f1 == pytest.approx(0.8)  # 2 * 1 * 2/3 / (5/3)
+
+
+def test_operating_point_keeps_scores_equal_to_the_threshold():
+    # Kept at 0.7: c's false prediction too.
+    point = operating_point(fixture_images(), 0.7)
+    assert (point.true_positives, point.false_positives, point.misses) == (2, 1, 1)
+    assert point.negatives_with_detection == 1
+    assert point.precision == pytest.approx(2 / 3)
+    assert point.recall == pytest.approx(2 / 3)
+
+
+def test_operating_point_at_a_stricter_iou():
+    point = operating_point(fixture_images(), 0.75, iou=0.75)
+    assert (point.true_positives, point.false_positives, point.misses) == (1, 1, 2)
+    assert point.iou == 0.75
+
+
+def test_operating_point_with_nothing_kept_or_labelled():
+    nothing_kept = operating_point(fixture_images(), 0.95)
+    assert nothing_kept.precision is None
+    assert nothing_kept.recall == 0.0
+    assert nothing_kept.f1 is None
+    no_truth = operating_point([ImageBoxes.of([], [BOX], [0.9])], 0.5)
+    assert no_truth.recall is None
+    assert no_truth.precision == 0.0
+    assert no_truth.f1 is None
+    all_wrong = operating_point(
+        [ImageBoxes.of([BOX], [[100, 100, 120, 120]], [0.9])], 0.5
+    )
+    assert all_wrong.f1 == 0.0

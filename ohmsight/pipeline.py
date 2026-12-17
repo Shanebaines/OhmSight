@@ -164,6 +164,8 @@ class PipelineSettings:
             it first.
         min_body_px: A resistor whose body is shorter than this, in pixels of
             the image as read, is reported as ``resistor too small``.
+        e_series_prior: Let the decoder weigh values by their E-series prior.
+            Always True in use; False is the evaluation's ablation.
     """
 
     detector_confidence: float = CONFIDENCE
@@ -172,6 +174,7 @@ class PipelineSettings:
     allow_drop: bool = True
     max_side: int = MAX_SIDE
     min_body_px: float = MIN_BODY_PX
+    e_series_prior: bool = True
 
     def __post_init__(self) -> None:
         """Check the settings.
@@ -707,7 +710,11 @@ class OhmSightPipeline:
                 for row, band in zip(rows, bands, strict=True)
             ]
             try:
-                decoded = decode(observed, allow_drop=settings.allow_drop)
+                decoded = decode(
+                    observed,
+                    allow_drop=settings.allow_drop,
+                    e_series_prior=settings.e_series_prior,
+                )
             except InvalidBandsError as error:
                 return _unreadable(result, len(bands), error)
 

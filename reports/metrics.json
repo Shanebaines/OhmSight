@@ -1,0 +1,1976 @@
+{
+  "format": "ohmsight-evaluation-1",
+  "created": "2026-12-17T06:28:12+00:00",
+  "git_commit": "11db0f62e2786f52aed6cf33be681c6920d1f334",
+  "git_dirty": true,
+  "command": "make eval",
+  "models": {
+    "detector": {
+      "file": "detector.onnx",
+      "sha256": "42f6924a60972388007753128106147776477eefca27ba4c7560f0b4673fbe6e",
+      "size_mb": 10.6,
+      "version": "20261216T171304Z",
+      "kind": "yolo",
+      "precision": "float32",
+      "input": "640 x 640",
+      "classes": 1,
+      "architecture": null
+    },
+    "bands": {
+      "file": "bands.onnx",
+      "sha256": "c33a3352945493704991da4fdf07e80a470598d61ed305752c27ad72cfe83cd2",
+      "size_mb": 10.5,
+      "version": "20261216T174328Z",
+      "kind": "yolo",
+      "precision": "float32",
+      "input": "320 x 320",
+      "classes": 1,
+      "architecture": null
+    },
+    "color": {
+      "file": "color.onnx",
+      "sha256": "25bd2d9e55d9c367fd7473fe7eb66c8862c1043fbd5f736dab547fb027b7a8ef",
+      "size_mb": 6.1,
+      "version": "20261216T180645Z",
+      "kind": "color",
+      "precision": "float32",
+      "input": "64 x 64",
+      "classes": 12,
+      "architecture": null,
+      "temperature": 0.05000000000000002,
+      "white_balance": "none"
+    }
+  },
+  "settings": {
+    "detector_confidence": 0.25,
+    "band_confidence": 0.25,
+    "min_confidence": 0.5,
+    "allow_drop": true,
+    "max_side": 4096,
+    "min_body_px": 32.0,
+    "e_series_prior": true
+  },
+  "data": {
+    "test": {
+      "photos": 69,
+      "with_resistor": 46,
+      "without_resistor": 23,
+      "resistor_boxes": 117,
+      "resistors_with_colors": 0,
+      "photos_with_values": 0,
+      "frozen": true,
+      "label_problems": []
+    },
+    "real_world": {
+      "files": 0,
+      "photos": 0,
+      "problems": [],
+      "warnings": 0
+    },
+    "training": {
+      "detection_photos": {
+        "train": 322,
+        "val": 69,
+        "test": 69
+      },
+      "band_color_crops": {
+        "synthetic holdout": 915,
+        "synthetic train": 8168
+      },
+      "synthetic_resistors_by_band_count": {
+        "4": 782,
+        "5": 1008
+      },
+      "labelled_real_band_crops": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      }
+    },
+    "baseline_temperature_fitted_on": "synthetic holdout"
+  },
+  "detection": {
+    "test": {
+      "measured": true,
+      "images": 69,
+      "images_without_resistor": 23,
+      "labelled_boxes": 117,
+      "map50": 0.982,
+      "map50_95": 0.7011,
+      "score_threshold": 0.25,
+      "precision": 0.9587,
+      "recall": 0.9915,
+      "f1": 0.9748,
+      "true_positives": 116,
+      "false_positives": 5,
+      "missed": 1,
+      "images_without_resistor_with_a_box": 2,
+      "by_source": {
+        "Datasets": {
+          "measured": true,
+          "images": 69,
+          "images_without_resistor": 23,
+          "labelled_boxes": 117,
+          "map50": 0.982,
+          "map50_95": 0.7011,
+          "score_threshold": 0.25,
+          "precision": 0.9587,
+          "recall": 0.9915,
+          "f1": 0.9748,
+          "true_positives": 116,
+          "false_positives": 5,
+          "missed": 1,
+          "images_without_resistor_with_a_box": 2
+        }
+      }
+    },
+    "real_world": {
+      "measured": false,
+      "missing": "no real-world photos yet (docs/capture_guide.md)"
+    }
+  },
+  "bands": {
+    "labelled_test_crops": {
+      "measured": false,
+      "missing": "no labelled test crop: label the band boxes of the test crops (docs/band_labels.md)"
+    },
+    "pipeline": {
+      "measured": false,
+      "missing": "no resistor with a known band count reached the band stage"
+    },
+    "by": {
+      "set": {
+        "test split": {
+          "measured": false,
+          "missing": "no resistor with a known band count reached the band stage"
+        }
+      },
+      "source": {
+        "Datasets": {
+          "measured": false,
+          "missing": "no resistor with a known band count reached the band stage"
+        }
+      },
+      "band_count": {
+        "no resistor": {
+          "measured": false,
+          "missing": "no resistor with a known band count reached the band stage"
+        },
+        "unknown": {
+          "measured": false,
+          "missing": "no resistor with a known band count reached the band stage"
+        }
+      }
+    }
+  },
+  "colors": {
+    "labelled_test_crops": {
+      "measured": false,
+      "missing": "no labelled test band crop: add the test crops' colors (docs/band_labels.md, section 5) and run `make color-crops`"
+    },
+    "pipeline": {
+      "measured": false,
+      "missing": "no band with a known color was read"
+    },
+    "by": {
+      "set": {
+        "test split": {
+          "measured": false,
+          "missing": "no band with a known color was read"
+        }
+      },
+      "source": {
+        "Datasets": {
+          "measured": false,
+          "missing": "no band with a known color was read"
+        }
+      },
+      "band_count": {
+        "no resistor": {
+          "measured": false,
+          "missing": "no band with a known color was read"
+        },
+        "unknown": {
+          "measured": false,
+          "missing": "no band with a known color was read"
+        }
+      }
+    }
+  },
+  "end_to_end": {
+    "all": {
+      "measured": true,
+      "photos": 69,
+      "with_resistor": 46,
+      "without_resistor": 23,
+      "verifiable": 0,
+      "exact": 0,
+      "exact_rate": null,
+      "within_one_step": 0,
+      "within_one_step_rate": null,
+      "confidently_wrong": 0,
+      "confidently_wrong_rate": null,
+      "answered": 28,
+      "answered_rate": 0.6087,
+      "false_alarms": 2,
+      "false_alarm_rate": 0.087,
+      "outcomes": {
+        "right": 0,
+        "right, low confidence": 0,
+        "value not labelled": 30,
+        "no resistor, none found": 21,
+        "wrong, low confidence": 0,
+        "no value": 16,
+        "read something else": 0,
+        "false alarm": 2,
+        "wrong": 0
+      }
+    },
+    "by": {
+      "set": {
+        "test split": {
+          "measured": true,
+          "photos": 69,
+          "with_resistor": 46,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 28,
+          "answered_rate": 0.6087,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        }
+      },
+      "source": {
+        "Datasets": {
+          "measured": true,
+          "photos": 69,
+          "with_resistor": 46,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 28,
+          "answered_rate": 0.6087,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        }
+      },
+      "band_count": {
+        "no resistor": {
+          "measured": true,
+          "photos": 23,
+          "with_resistor": 0,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 0,
+          "answered_rate": null,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 0,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 0,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        },
+        "unknown": {
+          "measured": true,
+          "photos": 46,
+          "with_resistor": 46,
+          "without_resistor": 0,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 28,
+          "answered_rate": 0.6087,
+          "false_alarms": 0,
+          "false_alarm_rate": null,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 0,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 0,
+            "wrong": 0
+          }
+        }
+      }
+    }
+  },
+  "variants": {
+    "cnn": {
+      "name": "CNN colors, white balance none, E-series prior on",
+      "measured": true,
+      "end_to_end": {
+        "measured": true,
+        "photos": 69,
+        "with_resistor": 46,
+        "without_resistor": 23,
+        "verifiable": 0,
+        "exact": 0,
+        "exact_rate": null,
+        "within_one_step": 0,
+        "within_one_step_rate": null,
+        "confidently_wrong": 0,
+        "confidently_wrong_rate": null,
+        "answered": 28,
+        "answered_rate": 0.6087,
+        "false_alarms": 2,
+        "false_alarm_rate": 0.087,
+        "outcomes": {
+          "right": 0,
+          "right, low confidence": 0,
+          "value not labelled": 30,
+          "no resistor, none found": 21,
+          "wrong, low confidence": 0,
+          "no value": 16,
+          "read something else": 0,
+          "false alarm": 2,
+          "wrong": 0
+        }
+      },
+      "by_set": {
+        "test split": {
+          "measured": true,
+          "photos": 69,
+          "with_resistor": 46,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 28,
+          "answered_rate": 0.6087,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        },
+        "real-world": {
+          "measured": true,
+          "photos": 0,
+          "with_resistor": 0,
+          "without_resistor": 0,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 0,
+          "answered_rate": null,
+          "false_alarms": 0,
+          "false_alarm_rate": null,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 0,
+            "no resistor, none found": 0,
+            "wrong, low confidence": 0,
+            "no value": 0,
+            "read something else": 0,
+            "false alarm": 0,
+            "wrong": 0
+          }
+        }
+      },
+      "by_band_count": {
+        "no resistor": {
+          "measured": true,
+          "photos": 23,
+          "with_resistor": 0,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 0,
+          "answered_rate": null,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 0,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 0,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        },
+        "unknown": {
+          "measured": true,
+          "photos": 46,
+          "with_resistor": 46,
+          "without_resistor": 0,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 28,
+          "answered_rate": 0.6087,
+          "false_alarms": 0,
+          "false_alarm_rate": null,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 0,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 0,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    "classical": {
+      "name": "classical baseline (k-NN on CIELAB), white balance none",
+      "measured": true,
+      "end_to_end": {
+        "measured": true,
+        "photos": 69,
+        "with_resistor": 46,
+        "without_resistor": 23,
+        "verifiable": 0,
+        "exact": 0,
+        "exact_rate": null,
+        "within_one_step": 0,
+        "within_one_step_rate": null,
+        "confidently_wrong": 0,
+        "confidently_wrong_rate": null,
+        "answered": 21,
+        "answered_rate": 0.4565,
+        "false_alarms": 2,
+        "false_alarm_rate": 0.087,
+        "outcomes": {
+          "right": 0,
+          "right, low confidence": 0,
+          "value not labelled": 30,
+          "no resistor, none found": 21,
+          "wrong, low confidence": 0,
+          "no value": 16,
+          "read something else": 0,
+          "false alarm": 2,
+          "wrong": 0
+        }
+      },
+      "by_set": {
+        "test split": {
+          "measured": true,
+          "photos": 69,
+          "with_resistor": 46,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 21,
+          "answered_rate": 0.4565,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        },
+        "real-world": {
+          "measured": true,
+          "photos": 0,
+          "with_resistor": 0,
+          "without_resistor": 0,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 0,
+          "answered_rate": null,
+          "false_alarms": 0,
+          "false_alarm_rate": null,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 0,
+            "no resistor, none found": 0,
+            "wrong, low confidence": 0,
+            "no value": 0,
+            "read something else": 0,
+            "false alarm": 0,
+            "wrong": 0
+          }
+        }
+      },
+      "by_band_count": {
+        "no resistor": {
+          "measured": true,
+          "photos": 23,
+          "with_resistor": 0,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 0,
+          "answered_rate": null,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 0,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 0,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        },
+        "unknown": {
+          "measured": true,
+          "photos": 46,
+          "with_resistor": 46,
+          "without_resistor": 0,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 21,
+          "answered_rate": 0.4565,
+          "false_alarms": 0,
+          "false_alarm_rate": null,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 0,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 0,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    "classical_gray_world": {
+      "name": "classical baseline (k-NN on CIELAB), white balance gray_world",
+      "measured": true,
+      "end_to_end": {
+        "measured": true,
+        "photos": 69,
+        "with_resistor": 46,
+        "without_resistor": 23,
+        "verifiable": 0,
+        "exact": 0,
+        "exact_rate": null,
+        "within_one_step": 0,
+        "within_one_step_rate": null,
+        "confidently_wrong": 0,
+        "confidently_wrong_rate": null,
+        "answered": 15,
+        "answered_rate": 0.3261,
+        "false_alarms": 2,
+        "false_alarm_rate": 0.087,
+        "outcomes": {
+          "right": 0,
+          "right, low confidence": 0,
+          "value not labelled": 30,
+          "no resistor, none found": 21,
+          "wrong, low confidence": 0,
+          "no value": 16,
+          "read something else": 0,
+          "false alarm": 2,
+          "wrong": 0
+        }
+      },
+      "by_set": {
+        "test split": {
+          "measured": true,
+          "photos": 69,
+          "with_resistor": 46,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 15,
+          "answered_rate": 0.3261,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        },
+        "real-world": {
+          "measured": true,
+          "photos": 0,
+          "with_resistor": 0,
+          "without_resistor": 0,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 0,
+          "answered_rate": null,
+          "false_alarms": 0,
+          "false_alarm_rate": null,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 0,
+            "no resistor, none found": 0,
+            "wrong, low confidence": 0,
+            "no value": 0,
+            "read something else": 0,
+            "false alarm": 0,
+            "wrong": 0
+          }
+        }
+      },
+      "by_band_count": {
+        "no resistor": {
+          "measured": true,
+          "photos": 23,
+          "with_resistor": 0,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 0,
+          "answered_rate": null,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 0,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 0,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        },
+        "unknown": {
+          "measured": true,
+          "photos": 46,
+          "with_resistor": 46,
+          "without_resistor": 0,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 15,
+          "answered_rate": 0.3261,
+          "false_alarms": 0,
+          "false_alarm_rate": null,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 0,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 0,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    "cnn_gray_world": {
+      "name": "CNN colors trained with white balance gray_world",
+      "measured": false,
+      "missing": "not trained yet",
+      "how": "train the CNN with `make train-color WB=gray_world`; then export it with the main models' other weights: `uv run python scripts/export_onnx.py --detector runs/detector/20261216T171304Z/weights/best.pt --bands runs/bands/20261216T174328Z/weights/best.pt --color runs/color/<new time>/weights/best.pt --out models/ablations/color-gray-world`; then run `make eval` again"
+    },
+    "no_prior": {
+      "name": "CNN colors, E-series prior off",
+      "measured": true,
+      "end_to_end": {
+        "measured": true,
+        "photos": 69,
+        "with_resistor": 46,
+        "without_resistor": 23,
+        "verifiable": 0,
+        "exact": 0,
+        "exact_rate": null,
+        "within_one_step": 0,
+        "within_one_step_rate": null,
+        "confidently_wrong": 0,
+        "confidently_wrong_rate": null,
+        "answered": 19,
+        "answered_rate": 0.413,
+        "false_alarms": 2,
+        "false_alarm_rate": 0.087,
+        "outcomes": {
+          "right": 0,
+          "right, low confidence": 0,
+          "value not labelled": 30,
+          "no resistor, none found": 21,
+          "wrong, low confidence": 0,
+          "no value": 16,
+          "read something else": 0,
+          "false alarm": 2,
+          "wrong": 0
+        }
+      },
+      "by_set": {
+        "test split": {
+          "measured": true,
+          "photos": 69,
+          "with_resistor": 46,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 19,
+          "answered_rate": 0.413,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        },
+        "real-world": {
+          "measured": true,
+          "photos": 0,
+          "with_resistor": 0,
+          "without_resistor": 0,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 0,
+          "answered_rate": null,
+          "false_alarms": 0,
+          "false_alarm_rate": null,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 0,
+            "no resistor, none found": 0,
+            "wrong, low confidence": 0,
+            "no value": 0,
+            "read something else": 0,
+            "false alarm": 0,
+            "wrong": 0
+          }
+        }
+      },
+      "by_band_count": {
+        "no resistor": {
+          "measured": true,
+          "photos": 23,
+          "with_resistor": 0,
+          "without_resistor": 23,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 0,
+          "answered_rate": null,
+          "false_alarms": 2,
+          "false_alarm_rate": 0.087,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 0,
+            "no resistor, none found": 21,
+            "wrong, low confidence": 0,
+            "no value": 0,
+            "read something else": 0,
+            "false alarm": 2,
+            "wrong": 0
+          }
+        },
+        "unknown": {
+          "measured": true,
+          "photos": 46,
+          "with_resistor": 46,
+          "without_resistor": 0,
+          "verifiable": 0,
+          "exact": 0,
+          "exact_rate": null,
+          "within_one_step": 0,
+          "within_one_step_rate": null,
+          "confidently_wrong": 0,
+          "confidently_wrong_rate": null,
+          "answered": 19,
+          "answered_rate": 0.413,
+          "false_alarms": 0,
+          "false_alarm_rate": null,
+          "outcomes": {
+            "right": 0,
+            "right, low confidence": 0,
+            "value not labelled": 30,
+            "no resistor, none found": 0,
+            "wrong, low confidence": 0,
+            "no value": 16,
+            "read something else": 0,
+            "false alarm": 0,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    "detector_synthetic": {
+      "name": "detector trained on real and synthetic images",
+      "measured": false,
+      "missing": "not trained yet",
+      "how": "set `synthetic: true` in configs/detector.yaml and run `make train-detector` (set it back afterwards); then export it with the main models' other weights: `uv run python scripts/export_onnx.py --detector runs/detector/<new time>/weights/best.pt --bands runs/bands/20261216T174328Z/weights/best.pt --color runs/color/20261216T180645Z/weights/best.pt --out models/ablations/detector-synthetic`; then run `make eval` again"
+    }
+  },
+  "ablations": [
+    {
+      "key": "classical_vs_cnn",
+      "question": "Classical baseline or CNN for the band colors?",
+      "variants": [
+        "cnn",
+        "classical"
+      ]
+    },
+    {
+      "key": "white_balance",
+      "question": "White balance (gray world) on or off?",
+      "variants": [
+        "classical",
+        "classical_gray_world",
+        "cnn",
+        "cnn_gray_world"
+      ]
+    },
+    {
+      "key": "e_series_prior",
+      "question": "E-series prior on or off in the decoder?",
+      "variants": [
+        "cnn",
+        "no_prior"
+      ]
+    },
+    {
+      "key": "synthetic_data",
+      "question": "Synthetic images in the detector's training or not?",
+      "variants": [
+        "cnn",
+        "detector_synthetic"
+      ]
+    },
+    {
+      "key": "band_count",
+      "question": "4-band or 5-band resistors?",
+      "variants": [
+        "cnn"
+      ],
+      "groups": [
+        "4",
+        "5"
+      ]
+    }
+  ],
+  "latency": {
+    "machine": {
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12450H",
+      "logical_cores": 12,
+      "ram_gb": 15.7,
+      "os": "Windows-11-10.0.26300-SP0",
+      "python": "3.12.10",
+      "numpy": "2.5.5",
+      "onnxruntime": "1.32.0",
+      "onnxruntime_providers": [
+        "AzureExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "gpu": "NVIDIA GeForce RTX 2050"
+    },
+    "cpu": {
+      "measured": true,
+      "device": "CPU",
+      "onnxruntime_threading": {
+        "threads": 0,
+        "spinning": false
+      },
+      "photos": 20,
+      "warmup": 10,
+      "runs": 200,
+      "stages": {
+        "prepare": {
+          "runs": 200,
+          "median_ms": 10.26,
+          "p95_ms": 12.87
+        },
+        "detect": {
+          "runs": 200,
+          "median_ms": 161.99,
+          "p95_ms": 202.66
+        },
+        "crop": {
+          "runs": 200,
+          "median_ms": 19.49,
+          "p95_ms": 23.66
+        },
+        "bands": {
+          "runs": 200,
+          "median_ms": 35.95,
+          "p95_ms": 50.62
+        },
+        "color": {
+          "runs": 130,
+          "median_ms": 5.43,
+          "p95_ms": 6.39
+        },
+        "decode": {
+          "runs": 130,
+          "median_ms": 0.65,
+          "p95_ms": 1.36
+        },
+        "total": {
+          "runs": 200,
+          "median_ms": 232.52,
+          "p95_ms": 274.06
+        }
+      }
+    },
+    "gpu": {
+      "measured": false,
+      "missing": "NVIDIA GeForce RTX 2050 is present, but the pipeline runs ONNX Runtime on the CPU only (ohmsight/runtime/onnx_models.py, open_session); the installed onnxruntime offers AzureExecutionProvider, CPUExecutionProvider"
+    }
+  },
+  "failures": {
+    "total": 18,
+    "shown": 18,
+    "by_outcome": {
+      "no value": 16,
+      "false alarm": 2
+    },
+    "funnel": {
+      "test split": {
+        "steps": [
+          {
+            "step": "photos with a resistor",
+            "photos": 46
+          },
+          {
+            "step": "resistor found",
+            "photos": 46
+          },
+          {
+            "step": "in color and big enough",
+            "photos": 46
+          },
+          {
+            "step": "at least 3 bands",
+            "photos": 30
+          },
+          {
+            "step": "valid reading",
+            "photos": 30
+          },
+          {
+            "step": "confident value",
+            "photos": 28
+          }
+        ],
+        "stopped_by": {
+          "value": 28,
+          "too few bands": 16,
+          "low confidence": 2
+        }
+      }
+    },
+    "evidence": {
+      "too_few_bands": {
+        "photos": 16,
+        "bands_found": {
+          "1": 4,
+          "2": 12
+        },
+        "median_box_long_side_px": 109.2,
+        "median_box_long_side_px_of_photos_with_3_bands_or_more": 126.4,
+        "median_band_score": 0.8
+      },
+      "missed": {
+        "photos": 0,
+        "median_labelled_long_side_px": null,
+        "median_found_long_side_px": 123.3
+      },
+      "false_alarms": {
+        "photos": 2,
+        "median_score": 0.6,
+        "with_a_value": 0
+      },
+      "low_confidence": {
+        "photos": 2,
+        "decoder_unsure": 2,
+        "median_overall_confidence": 0.6
+      },
+      "wrong_values": {
+        "photos": 0,
+        "band_count_off": 0,
+        "color_confusions": {}
+      },
+      "color_temperature": 0.05,
+      "color_temperature_at_lower_bound": true
+    },
+    "items": [
+      {
+        "rank": 1,
+        "set": "test split",
+        "photo": "datasets-66a1a6e95d0a",
+        "path": "data/canonical/detection/images/datasets-66a1a6e95d0a.jpg",
+        "outcome": "false alarm",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 1 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "no resistor",
+        "confidence": null,
+        "detector_score": 0.725,
+        "box": [
+          301.1,
+          436.7,
+          372.0,
+          582.8
+        ],
+        "labelled_boxes": [],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.306,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 2,
+        "set": "test split",
+        "photo": "datasets-a5d7c7480548",
+        "path": "data/canonical/detection/images/datasets-a5d7c7480548.jpg",
+        "outcome": "false alarm",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 0 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "no resistor",
+        "confidence": null,
+        "detector_score": 0.402,
+        "box": [
+          151.3,
+          532.4,
+          247.9,
+          643.0
+        ],
+        "labelled_boxes": [],
+        "bands": []
+      },
+      {
+        "rank": 3,
+        "set": "test split",
+        "photo": "datasets-007008579faa",
+        "path": "data/canonical/detection/images/datasets-007008579faa.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 1 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.852,
+        "box": [
+          820.2,
+          451.5,
+          868.3,
+          543.4
+        ],
+        "labelled_boxes": [
+          [
+            820.0,
+            454.4,
+            867.8,
+            544.4
+          ],
+          [
+            590.1,
+            178.6,
+            677.6,
+            215.5
+          ],
+          [
+            577.9,
+            303.3,
+            669.3,
+            346.1
+          ],
+          [
+            565.7,
+            505.8,
+            664.1,
+            544.9
+          ],
+          [
+            587.3,
+            685.9,
+            694.1,
+            736.3
+          ],
+          [
+            993.3,
+            381.1,
+            1027.9,
+            470.7
+          ],
+          [
+            1069.3,
+            328.6,
+            1140.4,
+            403.1
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.805,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 4,
+        "set": "test split",
+        "photo": "datasets-058c40b6baed",
+        "path": "data/canonical/detection/images/datasets-058c40b6baed.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.839,
+        "box": [
+          831.9,
+          429.7,
+          882.1,
+          471.0
+        ],
+        "labelled_boxes": [
+          [
+            1000.6,
+            489.3,
+            1027.2,
+            549.2
+          ],
+          [
+            829.8,
+            427.6,
+            885.5,
+            470.3
+          ],
+          [
+            468.3,
+            430.8,
+            528.4,
+            453.6
+          ],
+          [
+            370.5,
+            598.3,
+            440.5,
+            634.5
+          ],
+          [
+            320.0,
+            706.6,
+            396.3,
+            739.7
+          ],
+          [
+            601.4,
+            575.1,
+            654.1,
+            625.5
+          ],
+          [
+            776.9,
+            575.4,
+            843.2,
+            608.2
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.675,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.734,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 5,
+        "set": "test split",
+        "photo": "datasets-117aa7444690",
+        "path": "data/canonical/detection/images/datasets-117aa7444690.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.816,
+        "box": [
+          715.1,
+          516.0,
+          763.0,
+          577.7
+        ],
+        "labelled_boxes": [
+          [
+            648.4,
+            508.5,
+            705.3,
+            571.7
+          ],
+          [
+            715.1,
+            516.2,
+            759.7,
+            579.9
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.305,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.386,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 6,
+        "set": "test split",
+        "photo": "datasets-4df44b66d551",
+        "path": "data/canonical/detection/images/datasets-4df44b66d551.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 1 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.78,
+        "box": [
+          439.3,
+          52.5,
+          516.3,
+          181.6
+        ],
+        "labelled_boxes": [
+          [
+            615.7,
+            281.4,
+            711.4,
+            454.3
+          ],
+          [
+            701.4,
+            81.4,
+            770.0,
+            231.4
+          ],
+          [
+            445.7,
+            54.3,
+            517.2,
+            184.3
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.769,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 7,
+        "set": "test split",
+        "photo": "datasets-56d3aeed6937",
+        "path": "data/canonical/detection/images/datasets-56d3aeed6937.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.838,
+        "box": [
+          402.5,
+          664.1,
+          498.3,
+          856.7
+        ],
+        "labelled_boxes": [
+          [
+            412.9,
+            664.3,
+            491.4,
+            855.7
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.907,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.887,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 8,
+        "set": "test split",
+        "photo": "datasets-72efbc65ec58",
+        "path": "data/canonical/detection/images/datasets-72efbc65ec58.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.812,
+        "box": [
+          434.1,
+          549.0,
+          531.9,
+          617.2
+        ],
+        "labelled_boxes": [
+          [
+            435.4,
+            556.9,
+            526.3,
+            619.0
+          ],
+          [
+            819.8,
+            554.2,
+            923.5,
+            601.9
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.656,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.335,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 9,
+        "set": "test split",
+        "photo": "datasets-749e68e7e503",
+        "path": "data/canonical/detection/images/datasets-749e68e7e503.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.853,
+        "box": [
+          790.3,
+          529.3,
+          853.5,
+          600.8
+        ],
+        "labelled_boxes": [
+          [
+            668.8,
+            466.5,
+            720.9,
+            534.6
+          ],
+          [
+            792.6,
+            531.2,
+            852.9,
+            604.4
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.809,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.721,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 10,
+        "set": "test split",
+        "photo": "datasets-7cd30d73021b",
+        "path": "data/canonical/detection/images/datasets-7cd30d73021b.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.856,
+        "box": [
+          791.0,
+          545.5,
+          845.2,
+          600.6
+        ],
+        "labelled_boxes": [
+          [
+            790.2,
+            547.7,
+            845.8,
+            602.4
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.898,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.806,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 11,
+        "set": "test split",
+        "photo": "datasets-7f8bea37e510",
+        "path": "data/canonical/detection/images/datasets-7f8bea37e510.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.771,
+        "box": [
+          717.0,
+          507.7,
+          800.7,
+          674.9
+        ],
+        "labelled_boxes": [
+          [
+            725.7,
+            508.6,
+            801.4,
+            682.9
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.84,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.911,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 12,
+        "set": "test split",
+        "photo": "datasets-8676727b0a06",
+        "path": "data/canonical/detection/images/datasets-8676727b0a06.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 1 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.834,
+        "box": [
+          772.6,
+          253.2,
+          852.6,
+          349.8
+        ],
+        "labelled_boxes": [
+          [
+            452.2,
+            303.3,
+            592.2,
+            422.2
+          ],
+          [
+            672.2,
+            370.0,
+            842.2,
+            460.0
+          ],
+          [
+            765.6,
+            244.4,
+            857.8,
+            350.0
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.345,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 13,
+        "set": "test split",
+        "photo": "datasets-ad8e751bcb06",
+        "path": "data/canonical/detection/images/datasets-ad8e751bcb06.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.795,
+        "box": [
+          608.5,
+          459.3,
+          725.2,
+          609.2
+        ],
+        "labelled_boxes": [
+          [
+            614.0,
+            460.0,
+            718.0,
+            604.0
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.612,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.544,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 14,
+        "set": "test split",
+        "photo": "datasets-b0f9eb3dbbe3",
+        "path": "data/canonical/detection/images/datasets-b0f9eb3dbbe3.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.752,
+        "box": [
+          894.4,
+          1449.4,
+          1063.1,
+          1545.9
+        ],
+        "labelled_boxes": [
+          [
+            932.7,
+            1463.3,
+            1064.7,
+            1554.7
+          ],
+          [
+            1259.7,
+            1029.5,
+            1344.3,
+            1147.2
+          ],
+          [
+            526.5,
+            1115.8,
+            636.1,
+            1208.6
+          ],
+          [
+            552.6,
+            1463.9,
+            659.2,
+            1554.1
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.917,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.858,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 15,
+        "set": "test split",
+        "photo": "datasets-bd463597e742",
+        "path": "data/canonical/detection/images/datasets-bd463597e742.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.779,
+        "box": [
+          608.5,
+          295.0,
+          770.0,
+          391.3
+        ],
+        "labelled_boxes": [
+          [
+            607.1,
+            292.9,
+            767.1,
+            391.4
+          ],
+          [
+            440.0,
+            277.2,
+            545.7,
+            372.9
+          ],
+          [
+            222.9,
+            338.6,
+            347.2,
+            422.9
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.711,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.897,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 16,
+        "set": "test split",
+        "photo": "datasets-bdbb2079c227",
+        "path": "data/canonical/detection/images/datasets-bdbb2079c227.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.784,
+        "box": [
+          377.3,
+          1555.8,
+          471.8,
+          1625.4
+        ],
+        "labelled_boxes": [
+          [
+            619.0,
+            1306.1,
+            714.0,
+            1360.9
+          ],
+          [
+            581.1,
+            1441.3,
+            663.5,
+            1525.5
+          ],
+          [
+            380.9,
+            1549.5,
+            476.0,
+            1632.2
+          ],
+          [
+            853.4,
+            1749.7,
+            952.0,
+            1802.3
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.937,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.893,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 17,
+        "set": "test split",
+        "photo": "datasets-ce683d6f5959",
+        "path": "data/canonical/detection/images/datasets-ce683d6f5959.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 2 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.785,
+        "box": [
+          714.3,
+          150.1,
+          834.9,
+          226.8
+        ],
+        "labelled_boxes": [
+          [
+            718.6,
+            141.4,
+            840.0,
+            241.4
+          ],
+          [
+            435.7,
+            141.4,
+            625.7,
+            221.4
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.72,
+            "top": []
+          },
+          {
+            "color": null,
+            "score": 0.652,
+            "top": []
+          }
+        ]
+      },
+      {
+        "rank": 18,
+        "set": "test split",
+        "photo": "datasets-eb1a064c06cf",
+        "path": "data/canonical/detection/images/datasets-eb1a064c06cf.jpg",
+        "outcome": "no value",
+        "stopped_at": "too few bands",
+        "message": "too few bands: found 1 on the resistor, a reading needs at least 3",
+        "predicted": null,
+        "true": "not labelled",
+        "confidence": null,
+        "detector_score": 0.81,
+        "box": [
+          666.4,
+          258.6,
+          735.9,
+          385.5
+        ],
+        "labelled_boxes": [
+          [
+            272.9,
+            224.3,
+            355.7,
+            374.3
+          ],
+          [
+            668.6,
+            267.1,
+            734.3,
+            384.3
+          ]
+        ],
+        "bands": [
+          {
+            "color": null,
+            "score": 0.87,
+            "top": []
+          }
+        ]
+      }
+    ]
+  }
+}

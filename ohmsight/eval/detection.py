@@ -14,7 +14,9 @@ The definitions follow the COCO benchmark, the usual reference:
 - **mAP@50** is the AP at IoU 0.5; **mAP@50-95** the mean of the APs at IoU
   0.50, 0.55, ..., 0.95. With one class, mAP and AP are the same.
 - **Precision and recall** are reported at one operating point: the score
-  threshold, at IoU 0.5, where F1 (their harmonic mean) is highest.
+  threshold, at IoU 0.5, where F1 (their harmonic mean) is highest. On the
+  test split that threshold would be chosen on the test labels, so
+  ``operating_point`` gives them at a threshold fixed beforehand instead.
 
 Boxes are ``(left, top, right, bottom)`` in pixels.
 """
@@ -246,4 +248,75 @@ def evaluate(images: Sequence[ImageBoxes]) -> DetectionMetrics:
         threshold=threshold,
         curve_recall=recall,
         curve_precision=precision,
+    )
+
+
+@dataclass(frozen=True)
+class OperatingPoint:
+    """Precision and recall at a score threshold fixed beforehand.
+
+    Attributes:
+        threshold: Predictions scoring at least this are kept.
+        iou: A kept prediction is a true positive if it matches a labelled box
+            at this IoU (``match``).
+        true_positives: Kept predictions that match a labelled box.
+        false_positives: Kept predictions that do not.
+        misses: Labelled boxes no kept prediction matches.
+        negatives_with_detection: Images without a labelled box that have a
+            kept prediction.
+        precision: None if nothing is kept.
+        recall: None if there is no labelled box.
+        f1: None if precision or recall is None.
+    """
+
+    threshold: float
+    iou: float
+    true_positives: int
+    false_positives: int
+    misses: int
+    negatives_with_detection: int
+    precision: float | None
+    recall: float | None
+    f1: float | None
+
+
+def operating_point(
+    images: Sequence[ImageBoxes], threshold: float, iou: float = IOU_THRESHOLDS[0]
+) -> OperatingPoint:
+    """Count hits, false positives and misses at a fixed score threshold.
+
+    Args:
+        images: The labelled and predicted boxes of each image.
+        threshold: Keep predictions scoring at least this.
+        iou: The IoU a hit needs.
+
+    Returns:
+        The counts, precision, recall and F1.
+    """
+    hits = false_positives = truth_boxes = negatives = 0
+    for image in images:
+        keep = image.scores >= threshold
+        kept = ImageBoxes(image.truth, image.predicted[keep], image.scores[keep])
+        matched = int(match(kept, iou).sum())
+        hits += matched
+        false_positives += int(keep.sum()) - matched
+        truth_boxes += len(image.truth)
+        negatives += not len(image.truth) and bool(keep.any())
+    kept_total = hits + false_positives
+    precision = hits / kept_total if kept_total else None
+    recall = hits / truth_boxes if truth_boxes else None
+    f1 = None
+    if precision is not None and recall is not None:
+        total = precision + recall
+        f1 = 2 * precision * recall / total if total else 0.0
+    return OperatingPoint(
+        threshold=threshold,
+        iou=iou,
+        true_positives=hits,
+        false_positives=false_positives,
+        misses=truth_boxes - hits,
+        negatives_with_detection=negatives,
+        precision=precision,
+        recall=recall,
+        f1=f1,
     )

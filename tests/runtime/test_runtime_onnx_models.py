@@ -8,6 +8,7 @@ ONNX file is opened for real.
 
 import json
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -182,6 +183,53 @@ def test_without_onnxruntime_the_install_command_is_named(monkeypatch, tmp_path)
         om.open_session(tmp_path / "model.onnx")
 
 
+class FakeOptions:
+    """Records what ``onnxruntime.SessionOptions`` is given."""
+
+    def __init__(self):
+        self.config = {}
+        self.intra_op_num_threads = None
+        self.log_severity_level = None
+
+    def add_session_config_entry(self, key, value):
+        self.config[key] = value
+
+
+@pytest.fixture
+def fake_runtime(monkeypatch):
+    """A stand-in onnxruntime module; its ``opened`` lists each session's arguments."""
+    opened = []
+
+    def session(path, sess_options, providers):
+        opened.append((path, sess_options, providers))
+        return "session"
+
+    runtime = SimpleNamespace(
+        SessionOptions=FakeOptions, InferenceSession=session, opened=opened
+    )
+    monkeypatch.setitem(sys.modules, "onnxruntime", runtime)
+    return runtime
+
+
+def test_models_open_on_the_cpu_with_idle_threads_sleeping(fake_runtime, tmp_path):
+    assert (om.THREADING.threads, om.THREADING.spinning) == (0, False)
+    assert om.open_session(tmp_path / "m.onnx") == "session"
+    ((path, options, providers),) = fake_runtime.opened
+    assert (path, providers) == (str(tmp_path / "m.onnx"), ["CPUExecutionProvider"])
+    assert options.config == {"session.intra_op.allow_spinning": "0"}
+    assert (options.intra_op_num_threads, options.log_severity_level) == (0, 3)
+
+
+@pytest.mark.parametrize(
+    ("threading", "threads", "spinning"),
+    [(om.Threading(), 0, "0"), (om.Threading(threads=4, spinning=True), 4, "1")],
+)
+def test_the_options_follow_the_threading(fake_runtime, threading, threads, spinning):
+    options = om.session_options(threading)
+    assert options.intra_op_num_threads == threads
+    assert options.config == {om.ALLOW_SPINNING: spinning}
+
+
 def test_a_real_onnx_file_opens_and_runs(tmp_path):
     onnx = pytest.importorskip("onnx")
     pytest.importorskip("onnxruntime")
@@ -199,6 +247,13 @@ def test_a_real_onnx_file_opens_and_runs(tmp_path):
     session = om.open_session(tmp_path / "neg.onnx")
     (output,) = session.run(None, {"images": np.array([[1.0, -2.0]], np.float32)})
     assert output.tolist() == [[-1.0, 2.0]]
+    options = session.get_session_options()
+    assert options.get_session_config_entry(om.ALLOW_SPINNING) == "0"
+    assert options.intra_op_num_threads == 0
+    spinning = om.open_session(tmp_path / "neg.onnx", om.Threading(2, spinning=True))
+    options = spinning.get_session_options()
+    assert options.get_session_config_entry(om.ALLOW_SPINNING) == "1"
+    assert options.intra_op_num_threads == 2
 
 
 # --- Images --------------------------------------------------------------------------

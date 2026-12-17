@@ -94,6 +94,10 @@ steady value.
 The wrappers underneath (`YoloModel`, `ColorModel` in
 `ohmsight/runtime/onnx_models.py`) each check their file against the SHA-256
 in the manifest when they open it, and refuse a file from another export.
+They run ONNX Runtime on the CPU, with idle threads sleeping instead of
+spinning, which keeps the latency steady:
+[decisions/0022](decisions/0022-onnx-threading.md), measured by `make
+benchmark-onnx`.
 
 ## Get them without training
 

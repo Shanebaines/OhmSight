@@ -1,0 +1,146 @@
+{
+  "format": "ohmsight-web-metrics-1",
+  "created": "2026-12-17T06:28:12+00:00",
+  "git_commit": "11db0f62e2786f52aed6cf33be681c6920d1f334",
+  "source": "reports/metrics.json, written by `make eval`",
+  "models": [
+    {
+      "stage": "Resistor detector",
+      "file": "detector.onnx",
+      "architecture": null,
+      "input": "640 x 640",
+      "size_mb": 10.6,
+      "version": "20261216T171304Z"
+    },
+    {
+      "stage": "Band localizer",
+      "file": "bands.onnx",
+      "architecture": null,
+      "input": "320 x 320",
+      "size_mb": 10.5,
+      "version": "20261216T174328Z"
+    },
+    {
+      "stage": "Color classifier",
+      "file": "color.onnx",
+      "architecture": null,
+      "input": "64 x 64",
+      "size_mb": 6.1,
+      "version": "20261216T180645Z"
+    }
+  ],
+  "data": {
+    "test_photos": 69,
+    "test_photos_with_resistor": 46,
+    "photos_with_labelled_value": 0,
+    "real_world_photos": 0
+  },
+  "headline": [
+    {
+      "key": "detection_map50",
+      "label": "Resistor detection mAP@50 (test split)",
+      "measured": true,
+      "value": 0.982,
+      "unit": "ratio"
+    },
+    {
+      "key": "detection_recall",
+      "label": "Resistors found at the app's threshold (test split)",
+      "measured": true,
+      "value": 0.9915,
+      "unit": "ratio"
+    },
+    {
+      "key": "exact_match",
+      "label": "Exact value and tolerance",
+      "measured": false,
+      "value": null,
+      "unit": "ratio",
+      "missing": "no photo with a labelled value yet"
+    },
+    {
+      "key": "within_one_step",
+      "label": "Within one E-series step",
+      "measured": false,
+      "value": null,
+      "unit": "ratio",
+      "missing": "no photo with a labelled value yet"
+    },
+    {
+      "key": "confidently_wrong",
+      "label": "Wrong value shown without a warning",
+      "measured": false,
+      "value": null,
+      "unit": "ratio",
+      "missing": "no photo with a labelled value yet"
+    },
+    {
+      "key": "color_accuracy",
+      "label": "Band colors right",
+      "measured": false,
+      "value": null,
+      "unit": "ratio",
+      "missing": "no band with a known color was read"
+    },
+    {
+      "key": "latency_median",
+      "label": "Full pipeline, median on the CPU",
+      "measured": true,
+      "value": 232.52,
+      "unit": "ms"
+    }
+  ],
+  "latency": {
+    "device": "CPU: 12th Gen Intel(R) Core(TM) i5-12450H",
+    "stages": [
+      {
+        "stage": "prepare (EXIF, RGB, shrink)",
+        "median_ms": 10.26,
+        "p95_ms": 12.87
+      },
+      {
+        "stage": "detect resistor",
+        "median_ms": 161.99,
+        "p95_ms": 202.66
+      },
+      {
+        "stage": "crop and level",
+        "median_ms": 19.49,
+        "p95_ms": 23.66
+      },
+      {
+        "stage": "find bands",
+        "median_ms": 35.95,
+        "p95_ms": 50.62
+      },
+      {
+        "stage": "classify colors",
+        "median_ms": 5.43,
+        "p95_ms": 6.39
+      },
+      {
+        "stage": "decode",
+        "median_ms": 0.65,
+        "p95_ms": 1.36
+      },
+      {
+        "stage": "full pipeline",
+        "median_ms": 232.52,
+        "p95_ms": 274.06
+      }
+    ]
+  },
+  "per_color_recall": null,
+  "limitations": [
+    "Through-hole resistors with color bands only: SMD resistors (printed codes) are out of scope.",
+    "Colored lighting shifts band colors; the color classifier has not been measured under it.",
+    "Worn, dirty or discolored bands, and body colors close to a band color, can be misread.",
+    "3-band and 6-band resistors (tempco) were not in the training data: they can be decoded, but the models have not been checked on them.",
+    "The detector was trained on one public dataset; other cameras and backgrounds are untested until the real-world set exists."
+  ],
+  "links": {
+    "report": "reports/evaluation.md",
+    "failures": "reports/failures.md",
+    "model_card": "docs/MODEL_CARD.md"
+  }
+}

@@ -181,6 +181,18 @@ def test_brown_red_confusion_is_fixed_by_the_e_series_prior() -> None:
     assert result.alternatives[0].score < result.confidence
 
 
+def test_without_the_e_series_prior_the_most_likely_colors_win() -> None:
+    bands = one_hot("red red brown gold")
+    bands[1] = ObservedBand({"brown": 0.55, "red": 0.45})
+
+    result = decode(bands, e_series_prior=False)
+
+    # 0.55 against 0.45: with every value weighing 1, 210 Ω wins.
+    assert result.text == "210 Ω ±5%"
+    assert result.confidence == pytest.approx(0.55)
+    assert result.alternatives[0].text == "220 Ω ±5%"
+
+
 def test_gold_first_is_read_from_the_other_end() -> None:
     result = decode(one_hot("gold red violet yellow"))
     assert result.text == "4.7 kΩ ±5%"

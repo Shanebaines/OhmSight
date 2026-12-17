@@ -18,7 +18,9 @@ PyTorch nor Ultralytics:
   temperature fitted on val.
 
 ``onnxruntime`` is imported only when a model is opened. Why the models are
-exported this way: docs/decisions/0018-onnx-export.md.
+exported this way: docs/decisions/0018-onnx-export.md. Every model is opened
+with ``THREADING``: ONNX Runtime's thread count, with idle threads sleeping
+instead of spinning. Why: docs/decisions/0022-onnx-threading.md.
 """
 
 import hashlib
@@ -67,6 +69,8 @@ COLOR_BATCH: Final = 256  # band crops per run of the color classifier
 
 EXPORT_HINT: Final = "export the models with `make export-onnx` (docs/models.md)"
 INSTALL_HINT: Final = "install onnxruntime: `make setup-train`"
+ALLOW_SPINNING: Final = "session.intra_op.allow_spinning"
+"""ONNX Runtime's session setting: "1" (its default) or "0"."""
 
 
 class ModelError(RuntimeError):
@@ -265,20 +269,61 @@ def checked_file(info: ModelInfo) -> Path:
     return info.path
 
 
-def open_session(path: Path) -> Session:
-    """Open an ONNX file with ONNX Runtime on the CPU.
+@dataclass(frozen=True)
+class Threading:
+    """How ONNX Runtime uses the CPU's cores for one model.
 
-    Raises:
-        ModelError: If onnxruntime is not installed.
+    Attributes:
+        threads: Intra-op threads, which share the work of one operator; 0
+            lets ONNX Runtime choose.
+        spinning: Whether those threads keep spinning, waiting for work,
+            after an operator instead of sleeping (ONNX Runtime's default).
     """
+
+    threads: int = 0
+    spinning: bool = False
+
+
+THREADING: Final = Threading()
+"""How every model is opened. Why: docs/decisions/0022-onnx-threading.md."""
+
+
+def _onnxruntime() -> Any:
     try:
         import onnxruntime
     except ImportError as error:
         raise ModelError(f"onnxruntime is not installed; {INSTALL_HINT}") from error
-    options = onnxruntime.SessionOptions()
+    return onnxruntime
+
+
+def session_options(threading: Threading = THREADING) -> Any:
+    """Return ONNX Runtime ``SessionOptions`` with ``threading``, logging errors only.
+
+    Raises:
+        ModelError: If onnxruntime is not installed.
+    """
+    options = _onnxruntime().SessionOptions()
     options.log_severity_level = 3  # errors only
-    session: Session = onnxruntime.InferenceSession(
-        str(path), sess_options=options, providers=["CPUExecutionProvider"]
+    options.intra_op_num_threads = threading.threads
+    options.add_session_config_entry(ALLOW_SPINNING, "1" if threading.spinning else "0")
+    return options
+
+
+def open_session(path: Path, threading: Threading = THREADING) -> Session:
+    """Open an ONNX file with ONNX Runtime on the CPU.
+
+    Args:
+        path: The ONNX file.
+        threading: How the model uses the CPU's cores; the app always uses
+            ``THREADING``, and only ``scripts/benchmark_onnx.py`` changes it.
+
+    Raises:
+        ModelError: If onnxruntime is not installed.
+    """
+    session: Session = _onnxruntime().InferenceSession(
+        str(path),
+        sess_options=session_options(threading),
+        providers=["CPUExecutionProvider"],
     )
     return session
 

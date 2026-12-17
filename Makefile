@@ -4,7 +4,8 @@
 
 .PHONY: setup lint format typecheck test \
 	setup-train check-augmentation eval-detector band-crops eval-bands \
-	color-crops eval-color export-onnx parity disk benchmark-local train-local csv \
+	color-crops eval-color export-onnx parity benchmark-onnx disk benchmark-local \
+	train-local csv \
 	audit convert crop-samples split verify-split validate-real-world synthetic \
 	train-detector train-bands train-color eval serve web
 
@@ -156,6 +157,16 @@ export-onnx:
 parity:
 	uv run pytest -m parity -v --no-cov
 
+# Time the whole pipeline on the CPU with each ONNX Runtime threading setting
+# (ONNX Runtime's default, the app's, and 4 threads with and without spinning)
+# on 20 val photos with a resistor, never the test split. Writes
+# reports/onnx_threading.json and onnx_threading.md
+# (docs/decisions/0022-onnx-threading.md). Needs the exported models and ONNX
+# Runtime (make setup-train). ROUNDS=<n> and RUNS=<n> override the defaults:
+# 3 rounds of 40 timed runs per setting.
+benchmark-onnx:
+	uv run python scripts/benchmark_onnx.py $(if $(ROUNDS),--rounds $(ROUNDS)) $(if $(RUNS),--runs $(RUNS))
+
 # Where the large working files go (data/, runs/, mlruns/, models/: the
 # repository, or OHMSIGHT_WORKDIR / configs/paths.yaml), how much room each
 # stage needs and how much each drive has. Fails if no drive has enough room.
@@ -186,6 +197,16 @@ train-local:
 csv:
 	uv run python scripts/export_training_csv.py $(if $(DETECTOR),--run detector="$(DETECTOR)") $(if $(BANDS),--run bands="$(BANDS)") $(if $(COLOR),--run color="$(COLOR)")
 
+# Evaluate the whole system on the frozen test split and the real-world set:
+# detection, band count, colors, end to end, ablations, latency and the worst
+# failures (docs/decisions/0021-evaluation.md). Writes reports/metrics.json,
+# evaluation.md, failures.md, failures.png, model_metrics_for_web.json and the
+# metrics block of docs/MODEL_CARD.md. Needs the exported models
+# (make export-onnx) and ONNX Runtime (make setup-train). Tunes nothing.
+# RUNS=<n> sets the timed latency runs (default 200).
+eval:
+	uv run python scripts/evaluate.py $(if $(RUNS),--runs $(RUNS))
+
 # Reserved for later steps.
-eval serve web:
+serve web:
 	@echo $@: not implemented yet
