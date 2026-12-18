@@ -149,3 +149,81 @@ export function RotateIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A padlock: a locked reading. */
+export function LockIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </Icon>
+  );
+}
+
+/** A camera with a line through it: no camera. */
+export function CameraOffIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 4h6l1.5 2H18a2 2 0 0 1 2 2v8M20 20H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2" />
+      <path d="M9.6 10.1a3.5 3.5 0 0 0 4.4 5.2" />
+      <path d="m3 3 18 18" />
+    </Icon>
+  );
+}
+
+/** A shield: a page that is not secure. */
+export function ShieldIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6Z" />
+      <path d="M12 8v5M12 16h.01" />
+    </Icon>
+  );
+}
+
+/** A circle with a line through it: blocked. */
+export function BlockIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m6 6 12 12" />
+    </Icon>
+  );
+}
+
+/** A plug: a device that went away. */
+export function PlugIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0ZM12 16v5" />
+    </Icon>
+  );
+}
+
+export function DownloadIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+      <path d="M4 18v1a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1" />
+    </Icon>
+  );
+}
+
+/** A gauge: performance figures. */
+export function GaugeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 17a8.5 8.5 0 1 1 15 0" />
+      <path d="m12 13 4-4" />
+    </Icon>
+  );
+}
+
+/** A square: stop. */
+export function StopIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+    </Icon>
+  );
+}

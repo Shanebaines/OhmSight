@@ -126,16 +126,15 @@ function goOffline() {
 }
 
 describe('the empty page', () => {
-  it('offers upload, with the live camera disabled until the next step', () => {
+  it('offers upload first, and the live camera beside it', () => {
     stubApi();
     renderPage();
 
     const modes = screen.getByRole('radiogroup', { name: 'How to scan' });
     expect(within(modes).getByRole('radio', { name: /Upload/ })).toBeChecked();
-    const live = within(modes).getByRole('radio', {
-      name: /Live camera coming next/,
-    });
-    expect(live).toBeDisabled();
+    const live = within(modes).getByRole('radio', { name: /Live camera/ });
+    expect(live).toBeEnabled();
+    expect(live).not.toBeChecked();
     expect(
       screen.getByRole('heading', { name: 'Drop a photo of a resistor here' }),
     ).toBeInTheDocument();
@@ -157,6 +156,33 @@ describe('the empty page', () => {
       expect(screen.getByText(sample.madeBy)).toBeInTheDocument();
     }
     expect(screen.getByText(/no\s+third-party images/)).toBeInTheDocument();
+  });
+});
+
+describe('switching modes', () => {
+  it('shows the live camera without starting it, and keeps the upload for later', async () => {
+    stubApi(answer(readAnswer));
+    const user = renderPage();
+    await user.click(screen.getByRole('button', { name: /Five bands/ }));
+    await expectFocusOn('Result');
+
+    await user.click(screen.getByRole('radio', { name: /Live camera/ }));
+
+    expect(
+      screen.getByRole('button', { name: 'Start camera' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Frames are processed in memory and are not saved/),
+    ).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Result' })).toBeNull();
+
+    // A paste in live mode is not read as an upload.
+    fireEvent.paste(window, { clipboardData: { files: [] } });
+    expect(screen.queryByText('That file was not sent')).toBeNull();
+
+    await user.click(screen.getByRole('radio', { name: /Upload/ }));
+    expect(screen.getByRole('heading', { name: 'Result' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Start camera' })).toBeNull();
   });
 });
 

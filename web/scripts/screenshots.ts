@@ -7,6 +7,11 @@
  *   reading two of the built-in samples with the real service, so start it
  *   first with `make serve`. The loading picture is taken while the answer is
  *   held back, then the answer is let through.
+ * - live-reading.png, live-locked.png and live-blocked.png: Live camera mode,
+ *   also with the real service. The camera is Chromium's fake one, playing a
+ *   built-in sample photo, so the pictures show no one's room or face. The
+ *   reading picture is taken while the service's answers are held back part
+ *   way to the lock; live-blocked.png is a browser that refuses the camera.
  *
  * It serves the built app with `vite preview` (which forwards /api to the
  * service) and drives the Edge already installed on the computer through
@@ -14,7 +19,16 @@
  * to use Chrome instead. Motion is reduced, so each picture shows the page
  * at rest.
  */
-import { existsSync, mkdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { chromium, type Browser, type Page } from 'playwright-core';
@@ -32,6 +46,11 @@ type Theme = (typeof THEMES)[number];
 const READ_SAMPLE = 'Five bands, at an angle';
 const UNSURE_SAMPLE = 'Small, near the edge';
 const WAIT_MS = 30_000;
+const CHANNEL = process.env.OHMSIGHT_BROWSER ?? 'msedge';
+/** The photo the fake camera shows: the five-band sample (true value 5.23 kΩ). */
+const CAMERA_PHOTO = '../src/scan/samples/seed2029-345.jpg';
+/** Readings in a row at which the reading picture is taken (8 lock). */
+const PICTURE_AT_STREAK = 6;
 
 async function openPage(
   browser: Browser,
@@ -138,6 +157,110 @@ async function shootScan(browser: Browser, base: string): Promise<void> {
   await page.context().close();
 }
 
+/**
+ * A fake camera for Chromium: an MJPEG file (JPEG frames end to end), which
+ * it plays in a loop as the camera's picture.
+ */
+function cameraClip(dir: string): string {
+  const frame = readFileSync(new URL(CAMERA_PHOTO, import.meta.url));
+  const file = join(dir, 'camera.mjpeg');
+  writeFileSync(file, Buffer.concat(Array.from({ length: 30 }, () => frame)));
+  return file;
+}
+
+async function shootLive(base: string): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'ohmsight-camera-'));
+  const browser = await chromium.launch({
+    channel: CHANNEL,
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      `--use-file-for-fake-video-capture=${cameraClip(dir)}`,
+    ],
+  });
+  try {
+    const page = await openPage(browser, 'light', base);
+    await page
+      .context()
+      .grantPermissions(['camera'], { origin: new URL(base).origin });
+
+    // Pass the service's answers on until the reading is part way to the
+    // lock, then hold them back until the picture is taken.
+    let holding = false;
+    const held: (string | Buffer)[] = [];
+    let release = (): void => {};
+    await page.routeWebSocket('**/api/stream', (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((message) => {
+        if (holding) {
+          held.push(message);
+          return;
+        }
+        ws.send(message);
+        if (typeof message !== 'string') return;
+        const answer = JSON.parse(message) as {
+          smoothing?: { streak: number; locked: boolean };
+        };
+        if (
+          answer.smoothing !== undefined &&
+          !answer.smoothing.locked &&
+          answer.smoothing.streak >= PICTURE_AT_STREAK
+        ) {
+          holding = true;
+        }
+      });
+      release = () => {
+        holding = false;
+        for (const message of held.splice(0)) ws.send(message);
+      };
+    });
+
+    await page.locator('label', { hasText: 'Live camera' }).click();
+    await page.getByLabel('Show performance').check();
+    await page.getByRole('button', { name: 'Start camera' }).click();
+    await page.waitForFunction(
+      (streak) =>
+        Number(
+          document
+            .querySelector('[role="meter"][aria-valuemax="8"]')
+            ?.getAttribute('aria-valuenow') ?? 0,
+        ) >= streak,
+      PICTURE_AT_STREAK,
+      { timeout: WAIT_MS },
+    );
+    // Let the performance figures catch up with the answers so far.
+    await page.waitForTimeout(1200);
+    await capture(page, 'live-reading');
+
+    release();
+    await page
+      .getByText('Locked', { exact: true })
+      .waitFor({ timeout: WAIT_MS });
+    await capture(page, 'live-locked');
+    await page.context().close();
+  } finally {
+    await browser.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  // A browser that refuses the camera: its prompt is answered "no".
+  const refusing = await chromium.launch({
+    channel: CHANNEL,
+    args: ['--use-fake-device-for-media-stream'],
+  });
+  try {
+    const page = await openPage(refusing, 'light', base);
+    await page.locator('label', { hasText: 'Live camera' }).click();
+    await page.getByRole('button', { name: 'Start camera' }).click();
+    await page
+      .getByRole('heading', { name: 'The camera is blocked' })
+      .waitFor({ timeout: WAIT_MS });
+    await capture(page, 'live-blocked');
+  } finally {
+    await refusing.close();
+  }
+}
+
 async function main(): Promise<void> {
   if (!existsSync(new URL('../dist/index.html', import.meta.url))) {
     throw new Error('no build to serve: run npm run build first');
@@ -147,16 +270,16 @@ async function main(): Promise<void> {
   const server = await preview({
     root: WEB_DIR,
     logLevel: 'warn',
-    preview: { port: 4173, strictPort: false, open: false },
+    // The service lets this origin open a live stream (OHMSIGHT_API_CORS_ORIGINS).
+    preview: { port: 4173, strictPort: true, open: false },
   });
   const base = server.resolvedUrls?.local[0];
-  const browser = await chromium.launch({
-    channel: process.env.OHMSIGHT_BROWSER ?? 'msedge',
-  });
+  const browser = await chromium.launch({ channel: CHANNEL });
   try {
     if (base === undefined) throw new Error('vite preview gave no address');
     await shootDesign(browser, base);
     await shootScan(browser, base);
+    await shootLive(base);
   } finally {
     await browser.close();
     await server.close();

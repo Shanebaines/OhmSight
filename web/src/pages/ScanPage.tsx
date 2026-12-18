@@ -5,6 +5,7 @@ import { Banner } from '../components/Banner.tsx';
 import { SegmentedControl } from '../components/SegmentedControl.tsx';
 import { stagger } from '../design/motion.ts';
 import { cx } from '../lib/cx.ts';
+import { LiveView } from '../live/LiveView.tsx';
 import { ACCEPT } from '../scan/checks.ts';
 import { outcomeOf } from '../scan/outcome.ts';
 import {
@@ -29,8 +30,6 @@ const MODES = [
     value: 'live',
     label: 'Live camera',
     icon: <CameraIcon className="size-4" />,
-    disabled: true,
-    note: 'coming next',
   },
 ] as const;
 
@@ -49,11 +48,13 @@ function isEditable(target: EventTarget | null): boolean {
 }
 
 /**
- * The home page: read a resistor from a photo. Upload mode takes a photo
- * dropped, chosen or pasted (or a sample), sends it to the service, and
- * shows the reading. The live camera comes next.
+ * The home page: read a resistor. Upload mode takes a photo dropped, chosen
+ * or pasted (or a sample), sends it to the service, and shows the reading.
+ * Live camera mode streams the camera to the service and reads as you hold
+ * a resistor up to it (src/live).
  */
 export function ScanPage() {
+  const [mode, setMode] = useState<Mode>('upload');
   const scan = useScan();
   const { state, read, warn } = scan;
   const input = useRef<HTMLInputElement>(null);
@@ -74,6 +75,7 @@ export function ScanPage() {
 
   // Paste a photo anywhere on the page.
   useEffect(() => {
+    if (mode !== 'upload') return;
     function onPaste(event: ClipboardEvent) {
       if (isEditable(event.target)) return;
       const file = event.clipboardData?.files[0];
@@ -88,7 +90,7 @@ export function ScanPage() {
     }
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [read, warn]);
+  }, [mode, read, warn]);
 
   // A photo dropped beside the drop area must not replace the page.
   useEffect(() => {
@@ -120,18 +122,22 @@ export function ScanPage() {
         className="mt-4 max-w-prose enter text-lg text-ink-muted"
         style={stagger(2)}
       >
-        Show OhmSight a photo of one resistor: it finds the resistor, reads its
-        color bands and works out the value, step by step.
+        Show OhmSight a photo of one resistor, or hold one up to the camera: it
+        finds the resistor, reads its color bands and works out the value, step
+        by step.
       </p>
       <SegmentedControl<Mode>
         legend="How to scan"
         options={MODES}
-        value="upload"
-        onChange={() => undefined}
+        value={mode}
+        onChange={setMode}
         className="mt-6 enter"
       />
 
+      {mode === 'live' && <LiveView onUseUpload={() => setMode('upload')} />}
+
       <section
+        hidden={mode !== 'upload'}
         aria-label="Upload a photo"
         className="relative mt-8"
         onDragEnter={(event) => {

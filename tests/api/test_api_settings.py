@@ -15,7 +15,12 @@ def test_the_defaults():
     assert settings.max_upload_bytes == 8 * 1024 * 1024
     assert settings.max_pixels == 40_000_000
     assert settings.cors_origins == DEFAULT_ORIGINS
-    assert DEFAULT_ORIGINS == ("http://localhost:5173", "http://127.0.0.1:5173")
+    assert DEFAULT_ORIGINS == (
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
+    )
     assert settings.log_level == "INFO"
 
 

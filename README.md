@@ -163,7 +163,7 @@ Settings are environment variables:
 | `OHMSIGHT_API_METRICS_FILE` | `reports/model_metrics_for_web.json` | Metrics shown by `/api/model-info` |
 | `OHMSIGHT_API_MAX_UPLOAD_MB` | `8` | Largest photo, in MB of 1024 × 1024 bytes |
 | `OHMSIGHT_API_MAX_MEGAPIXELS` | `40` | Most pixels in a photo, in millions |
-| `OHMSIGHT_API_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated web origins allowed to call the API from a browser; `*` is refused |
+| `OHMSIGHT_API_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173` | Comma-separated web origins allowed to call the API from a browser (the Vite dev server and `vite preview`); `*` is refused |
 | `OHMSIGHT_API_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
 | `OHMSIGHT_API_STREAM_MAX_FRAME_MB` | `2` | Largest stream frame, in MB of 1024 × 1024 bytes |
 | `OHMSIGHT_API_STREAM_MAX_FPS` | `15` | Frames a second a stream may send, on average |
@@ -180,9 +180,11 @@ falls under AGPL-3.0: see [License](#license).
 
 `web/` is the browser app: React, TypeScript, Vite and Tailwind CSS, with
 React Router. It holds the design foundation (tokens, light and dark
-themes, components) and the Scan page's upload mode. Why it is built this
-way: [decision 0025](docs/decisions/0025-web-design-foundation.md) and
-[decision 0026](docs/decisions/0026-scan-upload.md).
+themes, components) and the Scan page, with its upload and live camera
+modes. Why it is built this way:
+[decision 0025](docs/decisions/0025-web-design-foundation.md),
+[decision 0026](docs/decisions/0026-scan-upload.md) and
+[decision 0027](docs/decisions/0027-live-camera.md).
 
 It needs Node.js 22.22 or later. Install its packages once, from
 `web/package-lock.json`:
@@ -206,7 +208,8 @@ calls the API at `VITE_API_BASE`, and that origin must be in
 
 ### Scan page
 
-The Scan page, <http://localhost:5173/>, reads one photo of a resistor.
+The Scan page, <http://localhost:5173/>, reads a resistor from a photo
+(**Upload**) or from a webcam (**Live camera**, below). In Upload mode:
 
 - **Choose a photo.** Drop it on the page, pick it with "Choose a photo",
   paste it (Ctrl+V, or ⌘V on a Mac), or try a built-in sample. The
@@ -225,7 +228,6 @@ The Scan page, <http://localhost:5173/>, reads one photo of a resistor.
   banner with tips for a better photo. "No resistor found", an unreadable
   resistor, a refused photo, a service that is not answering and being
   offline each have their own message.
-- **Live camera** is shown but disabled; it comes in the next step.
 
 Screenshots, taken with the real service:
 [loading](docs/screenshots/scan-loading.png),
@@ -244,6 +246,65 @@ reading, an unsure reading and no resistor found.
 The page's tests mock the service with answers recorded from it for these
 samples, in `web/src/scan/fixtures/`. The README there says how to record
 them again after the models or the API change.
+
+### Live camera
+
+Choose **Live camera** on the Scan page and press **Start camera**. The
+browser asks once for the camera. Hold one resistor up to it, side on, in
+good light. The page sends frames to `WS /api/stream`.
+
+- **What you see.**
+  - Copper corners follow the resistor.
+  - Each band gets a chip with its color in words and a line to the band.
+  - The value shows in a corner of the picture and in the Live reading
+    panel.
+  - A meter counts the readings in a row that agree.
+- **Lock.** When 8 readings in a row agree (the service's vote), the
+  picture freezes on the frame that was read. A "Locked" badge appears and
+  the stream stops. Then you can:
+  - copy the value;
+  - press **Capture snapshot**, which downloads a PNG of that frame with
+    the overlay;
+  - press **Scan again**.
+- **Settings.**
+  - Which camera, when there is more than one.
+  - Frames a second: 4, 8 (the default), 12 or 15.
+  - **Mirror the view.** This flips only the picture on screen; frames are
+    sent as the camera sees them.
+  - **Show performance.** This shows the round trip, the frames the service
+    reads a second and the sending limit.
+- **Tips.** "More light" appears when the picture is dark, and "Hold
+  steady" when the value keeps changing.
+- **Privacy.** Frames go to the service, are read in memory and are not
+  saved. Only Capture snapshot saves a picture, and only to your own
+  downloads.
+- **Leaving.** Leaving the page releases the camera. A hidden tab pauses
+  the stream at once and releases the camera after 30 seconds.
+- **Problems.** Each of these gets a help card with steps:
+  - a blocked camera;
+  - no camera;
+  - a camera in use by another app;
+  - a page that is not secure (browsers allow cameras only on `https` or
+    `localhost`);
+  - a browser without camera support;
+  - a camera that stops.
+
+  A badge shows the connection. When the service stops answering, it says
+  so and tries again, waiting longer each time, up to 10 seconds.
+
+It was tried in Microsoft Edge, with a real webcam and with Chromium's fake
+camera. Firefox and Safari have not been tried.
+
+Screenshots, taken with the real service and Chromium's fake camera playing
+the sample `seed2029-345`, so no webcam picture is in the repository:
+[reading](docs/screenshots/live-reading.png),
+[locked](docs/screenshots/live-locked.png) and
+[camera blocked](docs/screenshots/live-blocked.png).
+
+**They show a misreading.** That sample's true value is 5.23 kΩ, and the
+Upload mode reads it correctly. In the live path, the current models find 4
+of its 5 bands and lock on 1.3 kΩ ±0.5 %. A likely cause, not measured, is
+in [decision 0027](docs/decisions/0027-live-camera.md).
 
 ### Design page
 
@@ -281,8 +342,9 @@ npm run screenshots     # after a build, with make serve: rewrite docs/screensho
 
 `npm run screenshots` drives the Microsoft Edge installed on the computer
 (set `OHMSIGHT_BROWSER=chrome` for Chrome), so it downloads no browser. The
-Scan pictures read two samples with the real service, so start it first
-(`make serve`).
+Scan pictures read samples with the real service, so start it first
+(`make serve`). The live pictures use Chromium's fake camera, which plays a
+sample render, so they need no webcam.
 
 ## License
 

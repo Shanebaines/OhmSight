@@ -12,9 +12,12 @@ Variable                           Meaning (default)
                                    (8)
 ``OHMSIGHT_API_MAX_MEGAPIXELS``    Most pixels in a photo, in millions (40)
 ``OHMSIGHT_API_CORS_ORIGINS``      Comma-separated web origins allowed to call
-                                   the API from a browser (the Vite dev
-                                   server: ``http://localhost:5173`` and
-                                   ``http://127.0.0.1:5173``); empty for none
+                                   the API from a browser (the Vite dev server
+                                   and ``vite preview`` on this computer:
+                                   ``http://localhost:5173``,
+                                   ``http://127.0.0.1:5173``,
+                                   ``http://localhost:4173`` and
+                                   ``http://127.0.0.1:4173``); empty for none
 ``OHMSIGHT_API_LOG_LEVEL``         DEBUG, INFO, WARNING or ERROR (INFO)
 ``OHMSIGHT_API_STREAM_MAX_FRAME_   Largest frame of ``WS /api/stream``, in MB
 MB``                               (2; at most 16, uvicorn's own limit)
@@ -49,8 +52,14 @@ from ohmsight.paths import MODELS_DIR, REPORTS_DIR
 ENV_PREFIX: Final = "OHMSIGHT_API_"
 MEBIBYTE: Final = 1024 * 1024
 MEGAPIXEL: Final = 1_000_000
-DEFAULT_ORIGINS: Final = ("http://localhost:5173", "http://127.0.0.1:5173")
-"""The Vite dev server, where the web app runs during development."""
+DEFAULT_ORIGINS: Final = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+)
+"""Where the web app runs on this computer: the Vite dev server (5173) and
+``vite preview`` (4173), which serves the built app (and the screenshots)."""
 _ORIGIN: Final = re.compile(r"https?://[^\s/?#*,]+")
 """An origin: scheme, host and port, nothing after them, no wildcard."""
 
