@@ -13,6 +13,9 @@ export type ErrorCode = Schemas['ErrorCode'];
 export type ErrorInfo = Schemas['ErrorInfo'];
 
 export type PredictResponse = Schemas['PredictResponse'];
+export type ImageSize = Schemas['ImageSize'];
+export type Box = Schemas['Box'];
+export type Resistor = Schemas['Resistor'];
 export type Band = Schemas['Band'];
 export type Value = Schemas['Value'];
 export type Step = Schemas['Step'];

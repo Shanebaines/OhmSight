@@ -1,0 +1,23 @@
+{
+  "request_id": "14829ea5a69b41a591d3d9cebf534646",
+  "ok": false,
+  "error": {
+    "code": "no_resistor",
+    "message": "no resistor found: no box scored 0.25 or more"
+  },
+  "image": {
+    "width": 640,
+    "height": 480
+  },
+  "resistor": null,
+  "other_resistors": [],
+  "bands": [],
+  "value": null,
+  "confidence": null,
+  "timings_ms": {
+    "read": 2.3025999980745837,
+    "prepare": 2.1500000002561137,
+    "detect": 119.50119999528397,
+    "total": 124.21699999686098
+  }
+}

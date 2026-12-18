@@ -1,0 +1,43 @@
+[
+  {
+    "file": "seed2029-345.jpg",
+    "title": "Five bands, at an angle",
+    "alt": "A resistor with five color bands lying at an angle on a plain gray background.",
+    "value": "5.23 kΩ ±0.5%",
+    "bands": [
+      "green",
+      "red",
+      "orange",
+      "brown",
+      "green"
+    ],
+    "made_by": "ohmsight.synth seed 2029 index 345"
+  },
+  {
+    "file": "seed2029-062.jpg",
+    "title": "Small, near the edge",
+    "alt": "A small resistor with bent leads near the bottom-left corner of a pale blue background.",
+    "value": "1.3 kΩ ±0.5%",
+    "bands": [
+      "brown",
+      "orange",
+      "black",
+      "brown",
+      "green"
+    ],
+    "made_by": "ohmsight.synth seed 2029 index 62"
+  },
+  {
+    "file": "seed2029-009.jpg",
+    "title": "Close-up, side on",
+    "alt": "A large resistor lying across a plain gray-green background.",
+    "value": "220 Ω ±5%",
+    "bands": [
+      "red",
+      "red",
+      "brown",
+      "gold"
+    ],
+    "made_by": "ohmsight.synth seed 2029 index 9"
+  }
+]

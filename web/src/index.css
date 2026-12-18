@@ -49,6 +49,7 @@
 
   --animate-enter: enter var(--duration-base) var(--ease-out-soft) both;
   --animate-shimmer: shimmer 1600ms linear infinite;
+  --animate-sweep: sweep 1600ms ease-in-out infinite;
 
   @keyframes enter {
     from {
@@ -63,6 +64,15 @@
     }
     to {
       background-position: -100% 0;
+    }
+  }
+
+  @keyframes sweep {
+    from {
+      translate: -100% 0;
+    }
+    to {
+      translate: 300% 0;
     }
   }
 }
@@ -128,6 +138,18 @@
   );
   background-size: 200% 100%;
   animation: var(--animate-shimmer);
+}
+
+/* A progress bar of unknown length: a segment sweeps across, once every
+   1.6 s. Under reduced motion it stands still and fills the track. */
+@utility progress-sweep {
+  width: 33%;
+  animation: var(--animate-sweep);
+
+  @media (prefers-reduced-motion: reduce) {
+    width: 100%;
+    animation: none;
+  }
 }
 
 /* Labels: DM Mono, small capitals spacing. */

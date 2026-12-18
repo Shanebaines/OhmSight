@@ -10,16 +10,26 @@ export interface ChipProps {
   label?: string;
   /** A value after the name, such as a digit or a probability. */
   detail?: string;
+  /** row: a pill; stack: the swatch above the text, for a narrow column. */
+  layout?: 'row' | 'stack';
   className?: string;
 }
 
 /** A band chip: a color swatch with the color's name, in DM Mono. */
-export function Chip({ color, label, detail, className }: ChipProps) {
+export function Chip({
+  color,
+  label,
+  detail,
+  layout = 'row',
+  className,
+}: ChipProps) {
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1.5',
-        'font-mono text-xs font-medium text-ink',
+        'inline-flex items-center border border-line bg-surface font-mono text-xs font-medium text-ink',
+        layout === 'row'
+          ? 'gap-2 rounded-full py-1 pr-3 pl-1.5'
+          : 'flex-col gap-1 rounded-xl px-2 py-1.5 text-center',
         className,
       )}
     >

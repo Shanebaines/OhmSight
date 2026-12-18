@@ -4,3 +4,5 @@ package-lock.json
 # Generated from the API (make api-types): not hand-formatted.
 src/api/openapi.json
 src/api/schema.ts
+# Written by scripts/make_web_samples.py, whose test compares it byte for byte.
+src/scan/samples/samples.json

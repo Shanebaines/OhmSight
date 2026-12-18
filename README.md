@@ -179,9 +179,10 @@ falls under AGPL-3.0: see [License](#license).
 ## Web app
 
 `web/` is the browser app: React, TypeScript, Vite and Tailwind CSS, with
-React Router. So far it holds the design foundation (tokens, light and dark
-themes, components). The scanning screens come in later steps. Why it is
-built this way: [decision 0025](docs/decisions/0025-web-design-foundation.md).
+React Router. It holds the design foundation (tokens, light and dark
+themes, components) and the Scan page's upload mode. Why it is built this
+way: [decision 0025](docs/decisions/0025-web-design-foundation.md) and
+[decision 0026](docs/decisions/0026-scan-upload.md).
 
 It needs Node.js 22.22 or later. Install its packages once, from
 `web/package-lock.json`:
@@ -203,10 +204,55 @@ to forward to a service elsewhere. A built app served from another origin
 calls the API at `VITE_API_BASE`, and that origin must be in
 `OHMSIGHT_API_CORS_ORIGINS`.
 
+### Scan page
+
+The Scan page, <http://localhost:5173/>, reads one photo of a resistor.
+
+- **Choose a photo.** Drop it on the page, pick it with "Choose a photo",
+  paste it (Ctrl+V, or ⌘V on a Mac), or try a built-in sample. The
+  browser checks the type (JPEG, PNG or WebP) and size (up to 8 MB, the
+  service's default) before sending anything.
+- **Privacy.** The photo goes to the service, is read in memory and is not
+  stored.
+- **The result.** It shows:
+  - the value with its tolerance and a confidence meter, and a button that
+    copies the value;
+  - the runner-up values;
+  - the photo with copper corners on the resistor found;
+  - a level close-up with a line from each band to its color;
+  - each decode step and the equation, such as `523 × 10 = 5,230 Ω`.
+- **Problems.** An unsure reading is shown as a best guess, under an "Unsure"
+  banner with tips for a better photo. "No resistor found", an unreadable
+  resistor, a refused photo, a service that is not answering and being
+  offline each have their own message.
+- **Live camera** is shown but disabled; it comes in the next step.
+
+Screenshots, taken with the real service:
+[loading](docs/screenshots/scan-loading.png),
+[a reading](docs/screenshots/scan-success.png) and
+[an unsure reading](docs/screenshots/scan-unsure.png).
+
+**The samples** in `web/src/scan/samples/` are synthetic renders from
+OhmSight's own generator (`ohmsight.synth`, seed 2029, drawn backgrounds
+only), so they hold no third-party content. Each comes with its true value.
+`uv run python scripts/make_web_samples.py` makes them again, with
+`samples.json`. They were **picked, not typical**: the current detector was
+trained on real photos and finds no resistor in most renders. These three
+were chosen because the current models give one outcome each: a correct
+reading, an unsure reading and no resistor found.
+
+The page's tests mock the service with answers recorded from it for these
+samples, in `web/src/scan/fixtures/`. The README there says how to record
+them again after the models or the API change.
+
+### Design page
+
 Every component, with a small demo, is on the design page,
 <http://localhost:5173/design>. Screenshots:
 [light](docs/screenshots/design-light.png) and
 [dark](docs/screenshots/design-dark.png).
+
+### How it is built
 
 - **Themes.** Light, dark or system. The theme toggle keeps the choice in
   the browser (`localStorage`). A small script in `web/index.html` applies
@@ -230,11 +276,13 @@ npm run lint            # ESLint (with jsx-a11y) and Prettier
 npm run test            # Vitest
 npm run build           # type-check, then build into web/dist/
 npm run contrast        # rewrite reports/web_contrast.json and .md
-npm run screenshots     # after a build: rewrite docs/screenshots/design-*.png
+npm run screenshots     # after a build, with make serve: rewrite docs/screenshots/
 ```
 
 `npm run screenshots` drives the Microsoft Edge installed on the computer
-(set `OHMSIGHT_BROWSER=chrome` for Chrome), so it downloads no browser.
+(set `OHMSIGHT_BROWSER=chrome` for Chrome), so it downloads no browser. The
+Scan pictures read two samples with the real service, so start it first
+(`make serve`).
 
 ## License
 

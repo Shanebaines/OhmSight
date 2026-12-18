@@ -16,6 +16,10 @@ export interface ReadoutProps {
   label?: string;
   /** A line under the value, such as the colors read. */
   caption?: ReactNode;
+  /** Announce a change of the readout to screen readers (aria-live="polite"). */
+  live?: boolean;
+  /** Controls at the right of the label, such as a copy button. */
+  actions?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -31,6 +35,8 @@ export function Readout({
   unsure = false,
   label = 'Resistance',
   caption,
+  live = false,
+  actions,
   className,
   style,
 }: ReadoutProps) {
@@ -41,15 +47,20 @@ export function Readout({
   return (
     <section
       aria-labelledby={labelId}
+      aria-live={live ? 'polite' : undefined}
+      aria-atomic={live ? true : undefined}
       className={cx(
         'rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-8',
         className,
       )}
       style={style}
     >
-      <p id={labelId} className="label-mono text-accent-ink">
-        {label}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p id={labelId} className="label-mono text-accent-ink">
+          {label}
+        </p>
+        {actions}
+      </div>
       <p className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono">
         <span className="text-5xl leading-none font-medium tracking-tight sm:text-7xl">
           {value}

@@ -11,8 +11,8 @@ export interface ViewfinderCornersProps {
    * subject. The state is decoration: show it in words too.
    */
   state?: ViewfinderState;
-  /** Length of each bracket's arms, in px. */
-  size?: number;
+  /** Length of each bracket's arms: px, or a CSS length such as "clamp(8px, 25%, 24px)". */
+  size?: number | string;
   /** Thickness of the brackets, in px. */
   thickness?: number;
   children?: ReactNode;
@@ -43,7 +43,7 @@ export function ViewfinderCorners({
         data-state={state}
         style={
           {
-            '--vf-size': `${size}px`,
+            '--vf-size': typeof size === 'number' ? `${size}px` : size,
             '--vf-thickness': `${thickness}px`,
           } as CSSProperties
         }

@@ -78,7 +78,9 @@ mlruns/
 # The pipeline's test photos: five small synthetic images with known values,
 # made by tests/fixtures/pipeline/make_fixtures.py (about 120 KB in all).
 !tests/fixtures/**/*.jpg
-# When the web app is added, re-include its static images here too.
+# The Scan page's sample photos: three small synthetic renders, made by
+# scripts/make_web_samples.py (about 48 KB in all).
+!web/src/scan/samples/*.jpg
 
 
 # -------------------------------------------------------------

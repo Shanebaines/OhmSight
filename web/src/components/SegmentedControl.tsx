@@ -6,6 +6,10 @@ export interface SegmentOption<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
+  /** Shown but not choosable, such as a mode that is not built yet. */
+  disabled?: boolean;
+  /** A short tag after the label, such as "coming next"; read with it. */
+  note?: string;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -54,8 +58,11 @@ export function SegmentedControl<T extends string>({
           <label
             key={option.value}
             className={cx(
-              'flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-ink-muted',
-              'transition-colors duration-200 ease-out-soft hover:text-ink',
+              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-ink-muted',
+              'transition-colors duration-200 ease-out-soft',
+              option.disabled
+                ? 'cursor-not-allowed'
+                : 'cursor-pointer hover:text-ink',
               'has-checked:bg-main has-checked:text-on-main',
               'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus',
             )}
@@ -66,10 +73,18 @@ export function SegmentedControl<T extends string>({
               name={name}
               value={option.value}
               checked={option.value === value}
+              disabled={option.disabled}
               onChange={() => onChange(option.value)}
             />
             {option.icon}
             <span className={labelClassName}>{option.label}</span>
+            {/* The space keeps the label and note apart in the accessible name. */}
+            {option.note !== undefined && ' '}
+            {option.note !== undefined && (
+              <span className="rounded-full border border-line-strong px-1.5 py-px font-mono text-[0.6875rem] font-medium tracking-wide text-ink-muted">
+                {option.note}
+              </span>
+            )}
           </label>
         ))}
       </div>
