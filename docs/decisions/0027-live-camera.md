@@ -1,7 +1,7 @@
 # 0027: The live camera sends only the newest frame and locks on the service's vote
 
 - Date: 2026-12-18
-- Status: accepted
+- Status: accepted; its lock is superseded by [0028](0028-live-picture.md)
 
 ## What
 

@@ -1,12 +1,12 @@
 /**
- * "Capture snapshot": the locked frame, at the camera's full size, with the
- * overlay drawn on it, saved as a PNG to the user's downloads. This is the
- * only way a frame leaves memory, and only when the user asks for it.
+ * "Capture snapshot": the picture the camera took, at its full size, with
+ * the reading drawn on it, saved as a PNG to the user's downloads. This is
+ * the only way a frame is saved, and only when the user asks for it.
  *
  * The snapshot is the frame as the camera saw it and as it was read: never
  * mirrored, even when the view on screen is.
  */
-import type { StreamResult } from '../api/types.ts';
+import type { PredictResponse } from '../api/types.ts';
 import { canvasMeasure, drawOverlay, layoutOverlay } from './overlay.ts';
 import type { OverlayPalette } from './palette.ts';
 import { sceneOf } from './scene.ts';
@@ -25,11 +25,16 @@ export function snapshotName(at: Date = new Date()): string {
   return `ohmsight-snapshot-${date}-${time}.png`;
 }
 
-/** The PNG: the frame, then the overlay at a size that reads on it. */
+/**
+ * The PNG: the frame, then the overlay at a size that reads on it. `result`
+ * is the answer for the picture; its coordinates are mapped from the size it
+ * was read at to the frame's.
+ */
 export async function snapshotBlob(
   still: ImageBitmap,
-  result: StreamResult,
-  readout: string,
+  result: PredictResponse,
+  readout: string | null,
+  status: string | null,
   palette: OverlayPalette,
 ): Promise<Blob | null> {
   const canvas = document.createElement('canvas');
@@ -46,8 +51,8 @@ export async function snapshotBlob(
       mirror: false,
       box: result.resistor?.box ?? null,
       readout,
-      status: 'Locked',
-      locked: true,
+      status,
+      locked: false,
     }),
     canvasMeasure(ctx),
   );

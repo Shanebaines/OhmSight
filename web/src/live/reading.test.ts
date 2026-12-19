@@ -31,58 +31,28 @@ describe('the live reading', () => {
       confidence: READ.confidence!.overall,
       unsure: false,
       colors: READ.value!.colors,
-      locked: false,
-      streak: 1,
-      lockAfter: 8,
     });
   });
 
-  it('freezes on the answer the service locked, and ignores later ones', () => {
+  it("does not stop at the service's lock: the picture decides, not the vote", () => {
     let reading = liveReducer(NO_READING, {
-      type: 'result',
-      result: streamResult(READ, 7, { streak: 7 }),
-    });
-    const lockedOn = streamResult(READ, 8, { streak: 8, locked: true });
-    reading = liveReducer(reading, { type: 'result', result: lockedOn });
-    expect(reading.locked).toBe(lockedOn);
-
-    const later = liveReducer(reading, {
-      type: 'result',
-      result: streamResult(UNSURE, 9, { value: GUESS }),
-    });
-
-    expect(later).toBe(reading);
-    expect(readoutOf(later)).toMatchObject({
-      text: VALUE,
-      locked: true,
-      streak: 8,
-    });
-  });
-
-  it('does not lock on no value', () => {
-    const reading = liveReducer(NO_READING, {
-      type: 'result',
-      result: streamResult(NO_RESISTOR, 1, { locked: true }),
-    });
-    expect(reading.locked).toBeNull();
-  });
-
-  it('reads afresh after "Scan again"', () => {
-    const locked = liveReducer(NO_READING, {
       type: 'result',
       result: streamResult(READ, 8, { streak: 8, locked: true }),
     });
-    const again = liveReducer(locked, { type: 'scan-again' });
-    expect(again).toEqual(NO_READING);
-
-    const next = liveReducer(again, {
+    reading = liveReducer(reading, {
       type: 'result',
-      result: streamResult(UNSURE, 1),
+      result: streamResult(UNSURE, 9),
     });
-    expect(readoutOf(next)).toMatchObject({
-      text: GUESS,
-      unsure: true,
-      locked: false,
+    expect(readoutOf(reading)).toMatchObject({ text: GUESS, unsure: true });
+  });
+
+  it('reads afresh after a clear', () => {
+    const before = liveReducer(NO_READING, {
+      type: 'result',
+      result: streamResult(READ, 4),
     });
+    const cleared = liveReducer(before, { type: 'clear' });
+    expect(cleared).toEqual(NO_READING);
+    expect(readoutOf(cleared)).toBeNull();
   });
 });

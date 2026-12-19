@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type Ref } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 
 import { CameraIcon, UploadIcon } from '../components/icons.tsx';
 import { Banner } from '../components/Banner.tsx';
@@ -6,15 +6,10 @@ import { SegmentedControl } from '../components/SegmentedControl.tsx';
 import { stagger } from '../design/motion.ts';
 import { cx } from '../lib/cx.ts';
 import { LiveView } from '../live/LiveView.tsx';
+import { AnswerView } from '../scan/AnswerView.tsx';
 import { ACCEPT } from '../scan/checks.ts';
-import { outcomeOf } from '../scan/outcome.ts';
-import {
-  FailedView,
-  NoResistorView,
-  UnreadableView,
-} from '../scan/ProblemViews.tsx';
+import { FailedView } from '../scan/ProblemViews.tsx';
 import { ReadingView } from '../scan/ReadingView.tsx';
-import { ResultView } from '../scan/ResultView.tsx';
 import { PhotoBar, UploadPanel } from '../scan/UploadPanel.tsx';
 import { useScan, type ScanState } from '../scan/useScan.ts';
 
@@ -50,8 +45,9 @@ function isEditable(target: EventTarget | null): boolean {
 /**
  * The home page: read a resistor. Upload mode takes a photo dropped, chosen
  * or pasted (or a sample), sends it to the service, and shows the reading.
- * Live camera mode streams the camera to the service and reads as you hold
- * a resistor up to it (src/live).
+ * Live camera mode streams the camera to the service while you hold a
+ * resistor up to it; once the resistor is steadily found, it takes a
+ * picture and reads it like an upload (src/live).
  */
 export function ScanPage() {
   const [mode, setMode] = useState<Mode>('upload');
@@ -206,9 +202,10 @@ export function ScanPage() {
           />
         )}
         {state.kind === 'done' && (
-          <Answer
+          <AnswerView
             key={state.answer.request_id}
-            state={state}
+            photo={state.photo}
+            answer={state.answer}
             headingRef={heading}
             onChoose={openPicker}
           />
@@ -238,50 +235,4 @@ export function ScanPage() {
       </section>
     </>
   );
-}
-
-function Answer({
-  state,
-  headingRef,
-  onChoose,
-}: {
-  state: Extract<ScanState, { kind: 'done' }>;
-  headingRef: Ref<HTMLHeadingElement>;
-  onChoose: () => void;
-}) {
-  const { photo, answer } = state;
-  const outcome = outcomeOf(answer);
-  switch (outcome.kind) {
-    case 'read':
-      return (
-        <ResultView
-          photo={photo}
-          answer={answer}
-          value={outcome.value}
-          unsure={outcome.unsure}
-          headingRef={headingRef}
-        />
-      );
-    case 'no-resistor':
-      return (
-        <NoResistorView
-          photo={photo}
-          answer={answer}
-          message={outcome.message}
-          headingRef={headingRef}
-          onChoose={onChoose}
-        />
-      );
-    case 'unreadable':
-      return (
-        <UnreadableView
-          photo={photo}
-          answer={answer}
-          code={outcome.code}
-          message={outcome.message}
-          headingRef={headingRef}
-          onChoose={onChoose}
-        />
-      );
-  }
 }

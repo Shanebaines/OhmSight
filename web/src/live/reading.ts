@@ -2,38 +2,29 @@
  * What the live readout shows, from the stream's answers.
  *
  * The readout follows the service's smoothing (ohmsight/smoothing.py): the
- * voted value, not each frame's, so it does not flicker. Once the service
- * says the stream is locked, the reading freezes on the answer that locked
- * it, and later answers are ignored until "Scan again".
+ * voted value, not each frame's, so it does not flicker. It is a preview:
+ * the result comes from the picture taken once the resistor is steadily
+ * found (steady.ts, picture.ts).
  */
 import type { Color, StreamResult } from '../api/types.ts';
 
 export interface LiveReading {
-  /** The latest answer while the reading is not locked. */
+  /** The latest answer. */
   latest: StreamResult | null;
   /** The latest answer that read the voted value: the readout's details. */
   backing: StreamResult | null;
-  /** The answer the stream locked on. While set, the reading stays still. */
-  locked: StreamResult | null;
 }
 
 export type LiveEvent =
   | { type: 'result'; result: StreamResult }
-  /** Unlock and read afresh. */
-  | { type: 'scan-again' }
-  /** The camera stopped: nothing to show. */
+  /** Read afresh: nothing to show. */
   | { type: 'clear' };
 
-export const NO_READING: LiveReading = {
-  latest: null,
-  backing: null,
-  locked: null,
-};
+export const NO_READING: LiveReading = { latest: null, backing: null };
 
 export function liveReducer(state: LiveReading, event: LiveEvent): LiveReading {
   switch (event.type) {
     case 'result': {
-      if (state.locked !== null) return state;
       const { result } = event;
       const voted = result.smoothing.value;
       const backing =
@@ -44,13 +35,8 @@ export function liveReducer(state: LiveReading, event: LiveEvent): LiveReading {
             : state.backing?.value?.text === voted
               ? state.backing
               : null;
-      return {
-        latest: result,
-        backing,
-        locked: result.smoothing.locked && voted !== null ? result : null,
-      };
+      return { latest: result, backing };
     }
-    case 'scan-again':
     case 'clear':
       return NO_READING;
   }
@@ -65,25 +51,16 @@ export interface LiveReadoutData {
   unsure: boolean;
   /** The colors read, in reading order, if known. */
   colors: Color[];
-  locked: boolean;
-  /** Readings in a row of this value, and how many lock the stream. */
-  streak: number;
-  lockAfter: number;
 }
 
 export function readoutOf(reading: LiveReading): LiveReadoutData | null {
-  const shown = reading.locked ?? reading.latest;
-  if (shown === null) return null;
-  const { smoothing } = shown;
-  if (smoothing.value === null) return null;
-  const backing = reading.locked ?? reading.backing;
+  const voted = reading.latest?.smoothing.value ?? null;
+  if (voted === null) return null;
+  const { backing } = reading;
   return {
-    text: smoothing.value,
+    text: voted,
     confidence: backing?.confidence?.overall ?? 0,
     unsure: backing?.value?.unsure ?? false,
     colors: backing?.value?.colors ?? [],
-    locked: reading.locked !== null,
-    streak: Math.min(smoothing.streak, smoothing.lock_after),
-    lockAfter: smoothing.lock_after,
   };
 }

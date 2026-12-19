@@ -1,9 +1,9 @@
-/** From a stream answer to what the overlay draws. */
-import type { Box, StreamResult } from '../api/types.ts';
+/** From an answer (the stream's, or the picture's) to what the overlay draws. */
+import type { Box, PredictResponse } from '../api/types.ts';
 import type { OverlayBand, OverlayInput, Size } from './overlay.ts';
 
 /** The bands of an answer, each with its place in reading order. */
-export function overlayBands(result: StreamResult): OverlayBand[] {
+export function overlayBands(result: PredictResponse): OverlayBand[] {
   const steps = result.value?.steps ?? [];
   return result.bands.map((band, index) => {
     const step = steps.findIndex((s) => s.band === index);
@@ -20,7 +20,7 @@ export function overlayBands(result: StreamResult): OverlayBand[] {
 export interface SceneOptions {
   view: Size;
   mirror: boolean;
-  /** The box to draw: the steadied one live, the answer's own when locked. */
+  /** The box to draw: the steadied one live, the answer's own on a picture. */
   box: Box | null;
   readout: string | null;
   status: string | null;
@@ -28,7 +28,7 @@ export interface SceneOptions {
 }
 
 export function sceneOf(
-  result: StreamResult,
+  result: PredictResponse,
   options: SceneOptions,
 ): OverlayInput {
   return {

@@ -18,6 +18,8 @@ import {
 import { useToast } from '../components/useToast.ts';
 import { ViewfinderCorners } from '../components/ViewfinderCorners.tsx';
 import { cx } from '../lib/cx.ts';
+import { outcomeOf } from '../scan/outcome.ts';
+import { useScan, type ScanState } from '../scan/useScan.ts';
 import { NO_TRACK, trackBox, type BoxTrack } from './boxFilter.ts';
 import { CameraHelp } from './CameraHelp.tsx';
 import { ConnectionBadge, type PauseReason } from './ConnectionBadge.tsx';
@@ -27,10 +29,13 @@ import { LiveReadout } from './LiveReadout.tsx';
 import type { Size } from './overlay.ts';
 import { overlayPalette } from './palette.ts';
 import { PerfPanel } from './PerfPanel.tsx';
+import { PICTURE_NAME, pictureBlob } from './picture.ts';
+import { PictureView } from './PictureView.tsx';
 import { liveReducer, NO_READING, readoutOf } from './reading.ts';
 import { DEFAULT_FPS, MAX_FPS } from './scheduler.ts';
 import { LiveSession, type PerfStats } from './session.ts';
 import { download, snapshotBlob, snapshotName } from './snapshot.ts';
+import { isSteady, NOT_FOUND, STEADY_FRAMES, steadyAfter } from './steady.ts';
 import {
   LUMA_FRAMES,
   logTip,
@@ -57,13 +62,22 @@ interface LiveViewProps {
 }
 
 /**
- * Live camera mode: the camera's view with the overlay, the live readout,
- * and the camera's settings. Frames go to WS /api/stream and are read in
- * memory; nothing is kept unless the user saves a snapshot.
+ * Live camera mode: the camera's view with the overlay, a live preview of
+ * the reading, and the camera's settings. Once the resistor is found in the
+ * same place for STEADY_FRAMES frames in a row, the camera takes a picture
+ * of that frame, sends it at full size and lossless to POST /api/predict,
+ * and shows the result as Upload mode does. Frames and the picture are read
+ * in memory; nothing is kept unless the user saves a snapshot.
  */
 export function LiveView({ onUseUpload }: LiveViewProps) {
   const camera = useCamera();
   const { start: startCameraStream, stop: stopCameraStream } = camera;
+  const picture = useScan();
+  const {
+    read: readPicture,
+    cancel: cancelPicture,
+    retry: retryPicture,
+  } = picture;
   const toast = useToast();
   const theme = useOverlayTheme();
 
@@ -71,15 +85,23 @@ export function LiveView({ onUseUpload }: LiveViewProps) {
   const session = useRef<LiveSession | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const helpHeading = useRef<HTMLHeadingElement>(null);
+  const pictureHeading = useRef<HTMLHeadingElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const shownStatus = useRef(camera.state.status);
-  const lockedRef = useRef(false);
+  const shownPicture = useRef<ScanState | null>(null);
+  /** Set once the picture is taken: later answers are ignored. */
+  const takenRef = useRef(false);
+  /** Counts pictures, so a picture made after "Scan again" is dropped. */
+  const shot = useRef(0);
+  const steady = useRef(NOT_FOUND);
   const lumas = useRef<number[]>([]);
   const values = useRef<(string | null)[]>([]);
   const tipLog = useRef<TipLog>(NO_TIPS);
 
   const [reading, dispatch] = useReducer(liveReducer, NO_READING);
   const [track, setTrack] = useState<BoxTrack>(NO_TRACK);
+  const [found, setFound] = useState(0);
+  const [taken, setTaken] = useState(false);
   const [status, setStatus] = useState<ConnectionStatus>({ kind: 'idle' });
   const [still, setStill] = useState<ImageBitmap | null>(null);
   const [videoSize, setVideoSize] = useState<Size | null>(null);
@@ -102,25 +124,29 @@ export function LiveView({ onUseUpload }: LiveViewProps) {
   const on = camera.state.status === 'on';
   const stream = camera.state.status === 'on' ? camera.state.stream : null;
   const deviceId = camera.state.status === 'on' ? camera.state.deviceId : null;
-  const locked = reading.locked !== null;
   const paused: PauseReason | null = !on
     ? null
-    : locked
-      ? 'locked'
+    : taken
+      ? 'picture'
       : hidden
         ? 'hidden'
         : null;
   const readout = on ? readoutOf(reading) : null;
 
-  /** Forget the last reading: a fresh start. */
+  /** Forget the reading and the picture: a fresh start. */
   const forget = useCallback(() => {
-    lockedRef.current = false;
+    takenRef.current = false;
+    shot.current += 1;
+    steady.current = NOT_FOUND;
     values.current = [];
     lumas.current = [];
     dispatch({ type: 'clear' });
     setTrack(NO_TRACK);
+    setFound(0);
+    setTaken(false);
     setStill(null);
-  }, []);
+    cancelPicture();
+  }, [cancelPicture]);
 
   const startCamera = (deviceId?: string | null) => {
     forget();
@@ -128,10 +154,21 @@ export function LiveView({ onUseUpload }: LiveViewProps) {
     startCameraStream(deviceId);
   };
 
+  /** Turn the camera off. A picture's result stays on screen. */
   const stopCamera = useCallback(() => {
-    forget();
+    if (!takenRef.current) forget();
     stopCameraStream();
   }, [forget, stopCameraStream]);
+
+  const pictureFailed = useCallback(() => {
+    forget();
+    toast.notify({
+      tone: 'error',
+      title: 'The picture was not taken',
+      message:
+        'The browser could not make the picture. The camera goes on: hold the resistor still again.',
+    });
+  }, [forget, toast]);
 
   // The camera's picture in the video element.
   useEffect(() => {
@@ -156,23 +193,40 @@ export function LiveView({ onUseUpload }: LiveViewProps) {
           lumas.current = [...lumas.current, luma].slice(-LUMA_FRAMES);
         },
         onResult: (result: StreamResult) => {
-          if (lockedRef.current) return;
-          if (result.smoothing.locked && result.smoothing.value !== null) {
-            // Lock now, before the next answer replaces this frame's picture.
-            lockedRef.current = true;
-            setStill(live.takeStill(result.frame_id));
-            live.pause();
-            setAnnouncement(`Locked on ${result.smoothing.value}.`);
-          }
+          if (takenRef.current) return;
           dispatch({ type: 'result', result });
-          setTrack((current) =>
-            trackBox(current, result.resistor?.box ?? null),
-          );
+          const box = result.resistor?.box ?? null;
+          setTrack((current) => trackBox(current, box));
+          steady.current = steadyAfter(steady.current, box);
+          setFound(steady.current.count);
+
+          if (isSteady(steady.current)) {
+            // Take the picture now, before the next answer lets this frame go.
+            takenRef.current = true;
+            const frame = live.takeStill(result.frame_id);
+            live.pause();
+            setStill(frame);
+            setTaken(true);
+            setAnnouncement('Resistor found. Taking a picture.');
+            const made = shot.current;
+            pictureBlob(frame ?? element).then(
+              (blob) => {
+                if (made !== shot.current) return;
+                if (blob === null || !readPicture(blob, PICTURE_NAME)) {
+                  pictureFailed();
+                }
+              },
+              () => {
+                if (made === shot.current) pictureFailed();
+              },
+            );
+            return;
+          }
+
           values.current = [
             ...values.current,
             result.value?.text ?? null,
           ].slice(-VALUE_FRAMES);
-          if (lockedRef.current) return;
           const now = performance.now();
           const tip = nextTip(
             lumas.current,
@@ -193,15 +247,15 @@ export function LiveView({ onUseUpload }: LiveViewProps) {
       live.dispose();
       session.current = null;
     };
-  }, [stream, toast]);
+  }, [stream, toast, readPicture, pictureFailed]);
 
   // The chosen rate, for the session of this stream.
   useEffect(() => {
     if (session.current !== null) session.current.fps = fps;
   }, [fps, stream]);
 
-  // Stream while the camera is on, unless the reading is locked or the tab
-  // is hidden.
+  // Stream while the camera is on, unless a picture was taken or the tab is
+  // hidden.
   useEffect(() => {
     const live = session.current;
     if (live === null) return;
@@ -230,7 +284,7 @@ export function LiveView({ onUseUpload }: LiveViewProps) {
     return () => window.removeEventListener('pagehide', stopCamera);
   }, [stopCamera]);
 
-  // A frozen frame is let go when replaced or when the view goes.
+  // The picture's frame is let go when replaced or when the view goes.
   useEffect(() => () => still?.close(), [still]);
 
   // Focus follows the camera: to the reading when it starts, to the help
@@ -242,12 +296,25 @@ export function LiveView({ onUseUpload }: LiveViewProps) {
     if (before === now) return;
     if (now === 'on') heading.current?.focus();
     else if (now === 'error') helpHeading.current?.focus();
-    else if (now === 'off' && before !== 'starting')
-      startButton.current?.focus();
+    else if (now === 'off' && before !== 'starting') {
+      if (takenRef.current) pictureHeading.current?.focus();
+      else startButton.current?.focus();
+    }
   }, [camera.state.status]);
 
+  // Focus follows the picture: to each new state of its reading, and back
+  // to the live reading when the camera reads again.
+  const pictureState = taken ? picture.state : null;
+  useEffect(() => {
+    const before = shownPicture.current;
+    shownPicture.current = pictureState;
+    if (before === pictureState) return;
+    if (pictureState !== null) pictureHeading.current?.focus();
+    else if (on) heading.current?.focus();
+  }, [pictureState, on]);
+
   // Announce a new voted value once it has held for a moment.
-  const voted = !locked && readout !== null ? readout.text : null;
+  const voted = !taken && readout !== null ? readout.text : null;
   useEffect(() => {
     if (voted === null) return;
     const timer = window.setTimeout(
@@ -258,18 +325,26 @@ export function LiveView({ onUseUpload }: LiveViewProps) {
   }, [voted]);
 
   const scanAgain = () => {
-    forget();
     setAnnouncement('Scanning again.');
-    heading.current?.focus();
+    if (!on) {
+      startCamera();
+      return;
+    }
+    forget();
+    // The video was out of view; make sure it still plays.
+    video.current?.play().catch(() => undefined);
   };
 
+  const snapshotReady = still !== null && picture.state.kind === 'done';
   const saveSnapshot = async () => {
-    const lockedOn = reading.locked;
-    if (still === null || lockedOn === null) return;
+    if (still === null || picture.state.kind !== 'done') return;
+    const { answer } = picture.state;
+    const outcome = outcomeOf(answer);
     const blob = await snapshotBlob(
       still,
-      lockedOn,
-      lockedOn.smoothing.value ?? '',
+      answer,
+      outcome.kind === 'read' ? outcome.value.text : null,
+      outcome.kind === 'read' && outcome.unsure ? 'Unsure: best guess' : null,
       overlayPalette(theme),
     );
     if (blob === null) {
@@ -290,264 +365,274 @@ export function LiveView({ onUseUpload }: LiveViewProps) {
 
   const readStats = useCallback(() => session.current?.stats() ?? NO_STATS, []);
 
-  const shown = reading.locked ?? (on ? reading.latest : null);
-  const overlayBox = reading.locked
-    ? (reading.locked.resistor?.box ?? null)
-    : track.box;
-  const corners = locked
-    ? 'locked'
-    : on && track.box !== null
-      ? 'idle'
-      : 'searching';
-
   return (
     <section aria-label="Live camera" className="mt-8">
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      <div className="grid gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          {camera.state.status === 'error' ? (
-            <CameraHelp
-              error={camera.state.error}
-              headingRef={helpHeading}
-              onRetry={() => startCamera()}
-              onUseUpload={onUseUpload}
-            />
-          ) : (
-            <ViewfinderCorners
-              state={on ? corners : 'idle'}
-              size="clamp(12px, 6%, 32px)"
-              className="p-3"
-            >
-              <div
-                className="relative overflow-hidden rounded-xl border border-line bg-main-tint"
-                style={{
-                  aspectRatio:
-                    on && videoSize !== null
-                      ? `${videoSize.width} / ${videoSize.height}`
-                      : '16 / 9',
-                }}
+      <div hidden={taken}>
+        <div className="grid gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            {camera.state.status === 'error' ? (
+              <CameraHelp
+                error={camera.state.error}
+                headingRef={helpHeading}
+                onRetry={() => startCamera()}
+                onUseUpload={onUseUpload}
+              />
+            ) : (
+              <ViewfinderCorners
+                state={on && track.box === null ? 'searching' : 'idle'}
+                size="clamp(12px, 6%, 32px)"
+                className="p-3"
               >
-                <video
-                  ref={video}
-                  muted
-                  playsInline
-                  aria-hidden="true"
-                  onLoadedMetadata={(event) =>
-                    setVideoSize({
-                      width: event.currentTarget.videoWidth,
-                      height: event.currentTarget.videoHeight,
-                    })
-                  }
-                  onResize={(event) =>
-                    setVideoSize({
-                      width: event.currentTarget.videoWidth,
-                      height: event.currentTarget.videoHeight,
-                    })
-                  }
-                  className={cx(
-                    'absolute inset-0 size-full object-cover',
-                    camera.mirror && '-scale-x-100',
-                    (!on || locked) && 'invisible',
-                  )}
-                />
-                {on && (
-                  <LiveOverlay
-                    result={shown}
-                    box={overlayBox}
-                    readout={readout?.text ?? null}
-                    status={
-                      readout === null
-                        ? null
-                        : readout.locked
-                          ? 'Locked'
-                          : `${readout.streak} of ${readout.lockAfter} in a row`
+                <div
+                  className="relative overflow-hidden rounded-xl border border-line bg-main-tint"
+                  style={{
+                    aspectRatio:
+                      on && videoSize !== null
+                        ? `${videoSize.width} / ${videoSize.height}`
+                        : '16 / 9',
+                  }}
+                >
+                  <video
+                    ref={video}
+                    muted
+                    playsInline
+                    aria-hidden="true"
+                    onLoadedMetadata={(event) =>
+                      setVideoSize({
+                        width: event.currentTarget.videoWidth,
+                        height: event.currentTarget.videoHeight,
+                      })
                     }
-                    locked={locked}
-                    mirror={camera.mirror}
-                    still={still}
+                    onResize={(event) =>
+                      setVideoSize({
+                        width: event.currentTarget.videoWidth,
+                        height: event.currentTarget.videoHeight,
+                      })
+                    }
+                    className={cx(
+                      'absolute inset-0 size-full object-cover',
+                      camera.mirror && '-scale-x-100',
+                      !on && 'invisible',
+                    )}
                   />
-                )}
-                {!on && (
-                  <div className="absolute inset-0 grid place-items-center p-6 text-center">
-                    <div className="max-w-sm">
-                      <CameraIcon className="mx-auto size-10 text-main" />
-                      {camera.state.status === 'starting' ? (
-                        <p className="mt-3 font-semibold">
-                          Waiting for the camera… If the browser asks, allow it.
-                        </p>
-                      ) : (
-                        <>
+                  {on && (
+                    <LiveOverlay
+                      result={reading.latest}
+                      box={track.box}
+                      readout={readout?.text ?? null}
+                      status={
+                        readout === null
+                          ? null
+                          : `${Math.min(found, STEADY_FRAMES)} of ${STEADY_FRAMES} in a row`
+                      }
+                      mirror={camera.mirror}
+                    />
+                  )}
+                  {!on && (
+                    <div className="absolute inset-0 grid place-items-center p-6 text-center">
+                      <div className="max-w-sm">
+                        <CameraIcon className="mx-auto size-10 text-main" />
+                        {camera.state.status === 'starting' ? (
                           <p className="mt-3 font-semibold">
-                            {stoppedWhileHidden
-                              ? 'The camera was turned off because this tab was hidden for 30 seconds.'
-                              : 'Read a resistor live: hold it up to the camera.'}
+                            Waiting for the camera… If the browser asks, allow
+                            it.
                           </p>
-                          <Button
-                            ref={startButton}
-                            variant="accent"
-                            size="lg"
-                            icon={<CameraIcon className="size-5" />}
-                            onClick={() => startCamera()}
-                            className="mt-4"
-                          >
-                            Start camera
-                          </Button>
-                        </>
-                      )}
+                        ) : (
+                          <>
+                            <p className="mt-3 font-semibold">
+                              {stoppedWhileHidden
+                                ? 'The camera was turned off because this tab was hidden for 30 seconds.'
+                                : 'Read a resistor live: hold it up to the camera.'}
+                            </p>
+                            <Button
+                              ref={startButton}
+                              variant="accent"
+                              size="lg"
+                              icon={<CameraIcon className="size-5" />}
+                              onClick={() => startCamera()}
+                              className="mt-4"
+                            >
+                              Start camera
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </div>
+                  )}
+                </div>
+              </ViewfinderCorners>
+            )}
+            <p className="mt-3 flex items-start gap-2 text-sm text-ink-muted">
+              <InfoIcon className="mt-px size-4 shrink-0" />
+              <span>
+                Frames are processed in memory and are not saved. Once the
+                resistor is found, one picture is read the same way. A picture
+                is saved only when you press Capture snapshot, to your own
+                downloads.
+              </span>
+            </p>
+          </div>
+
+          <div className="space-y-6 lg:col-span-5">
+            <LiveReadout
+              data={readout}
+              found={found}
+              cameraOn={on}
+              headingRef={heading}
+            />
+
+            <section
+              aria-labelledby={ids.settings}
+              className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2
+                  id={ids.settings}
+                  className="text-lg font-extrabold tracking-tight"
+                >
+                  Camera
+                </h2>
+                {on && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<StopIcon className="size-4" />}
+                    onClick={stopCamera}
+                  >
+                    Stop camera
+                  </Button>
+                )}
+              </div>
+              {on && (
+                <div className="mt-3">
+                  <ConnectionBadge status={status} paused={paused} />
+                </div>
+              )}
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {on && camera.devices.length > 1 && (
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor={ids.camera}
+                      className="label-mono text-ink-muted"
+                    >
+                      Camera
+                    </label>
+                    <select
+                      id={ids.camera}
+                      value={deviceId ?? ''}
+                      onChange={(event) => {
+                        forget();
+                        camera.selectDevice(event.target.value);
+                      }}
+                      className="mt-1.5 block h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
+                    >
+                      {camera.devices.map((device) => (
+                        <option key={device.id} value={device.id}>
+                          {device.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 )}
-              </div>
-            </ViewfinderCorners>
-          )}
-          <p className="mt-3 flex items-start gap-2 text-sm text-ink-muted">
-            <InfoIcon className="mt-px size-4 shrink-0" />
-            <span>
-              Frames are processed in memory and are not saved. A picture is
-              saved only when you press Capture snapshot, to your own downloads.
-            </span>
-          </p>
-        </div>
-
-        <div className="space-y-6 lg:col-span-5">
-          <LiveReadout
-            data={readout}
-            cameraOn={on}
-            headingRef={heading}
-            onSnapshot={() => void saveSnapshot()}
-            onScanAgain={scanAgain}
-            snapshotDisabled={still === null}
-          />
-
-          <section
-            aria-labelledby={ids.settings}
-            className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2
-                id={ids.settings}
-                className="text-lg font-extrabold tracking-tight"
-              >
-                Camera
-              </h2>
-              {on && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<StopIcon className="size-4" />}
-                  onClick={stopCamera}
-                >
-                  Stop camera
-                </Button>
-              )}
-            </div>
-            {on && (
-              <div className="mt-3">
-                <ConnectionBadge status={status} paused={paused} />
-              </div>
-            )}
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {on && camera.devices.length > 1 && (
-                <div className="sm:col-span-2">
+                <div>
                   <label
-                    htmlFor={ids.camera}
+                    htmlFor={ids.fps}
                     className="label-mono text-ink-muted"
                   >
-                    Camera
+                    Frames a second
                   </label>
                   <select
-                    id={ids.camera}
-                    value={deviceId ?? ''}
-                    onChange={(event) => {
-                      forget();
-                      camera.selectDevice(event.target.value);
-                    }}
+                    id={ids.fps}
+                    value={fps}
+                    onChange={(event) => setFps(Number(event.target.value))}
                     className="mt-1.5 block h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                   >
-                    {camera.devices.map((device) => (
-                      <option key={device.id} value={device.id}>
-                        {device.label}
+                    {FPS_CHOICES.map((choice) => (
+                      <option key={choice} value={choice}>
+                        {choice}
+                        {choice === DEFAULT_FPS ? ' (default)' : ''}
+                        {choice === MAX_FPS ? ' (most)' : ''}
                       </option>
                     ))}
                   </select>
                 </div>
+                <div className="space-y-3 sm:pt-6">
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      id={ids.mirror}
+                      type="checkbox"
+                      checked={camera.mirror}
+                      onChange={(event) =>
+                        camera.setMirror(event.target.checked)
+                      }
+                      className="mt-0.5 size-4 accent-main"
+                      aria-describedby={`${ids.mirror}-hint`}
+                    />
+                    <label
+                      htmlFor={ids.mirror}
+                      className="text-sm font-semibold"
+                    >
+                      Mirror the view
+                    </label>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      id={ids.perf}
+                      type="checkbox"
+                      checked={showPerf}
+                      onChange={(event) => setShowPerf(event.target.checked)}
+                      className="mt-0.5 size-4 accent-main"
+                    />
+                    <label htmlFor={ids.perf} className="text-sm font-semibold">
+                      Show performance
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <p
+                id={`${ids.mirror}-hint`}
+                className="mt-3 text-xs text-ink-muted"
+              >
+                The mirror flips only the picture on screen. Frames and the
+                picture are sent as the camera sees them.
+              </p>
+              {showPerf && (
+                <div className="mt-5 border-t border-line pt-4">
+                  <h3 className="flex items-center gap-2 text-sm font-bold">
+                    <GaugeIcon className="size-4 text-main" />
+                    Performance
+                  </h3>
+                  <div className="mt-3">
+                    {on ? (
+                      <PerfPanel stats={readStats} fps={fps} />
+                    ) : (
+                      <p className="text-sm text-ink-muted">
+                        Figures appear while the camera streams.
+                      </p>
+                    )}
+                  </div>
+                </div>
               )}
-              <div>
-                <label htmlFor={ids.fps} className="label-mono text-ink-muted">
-                  Frames a second
-                </label>
-                <select
-                  id={ids.fps}
-                  value={fps}
-                  onChange={(event) => setFps(Number(event.target.value))}
-                  className="mt-1.5 block h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
-                >
-                  {FPS_CHOICES.map((choice) => (
-                    <option key={choice} value={choice}>
-                      {choice}
-                      {choice === DEFAULT_FPS ? ' (default)' : ''}
-                      {choice === MAX_FPS ? ' (most)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-3 sm:pt-6">
-                <div className="flex items-start gap-2.5">
-                  <input
-                    id={ids.mirror}
-                    type="checkbox"
-                    checked={camera.mirror}
-                    onChange={(event) => camera.setMirror(event.target.checked)}
-                    className="mt-0.5 size-4 accent-main"
-                    aria-describedby={`${ids.mirror}-hint`}
-                  />
-                  <label htmlFor={ids.mirror} className="text-sm font-semibold">
-                    Mirror the view
-                  </label>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <input
-                    id={ids.perf}
-                    type="checkbox"
-                    checked={showPerf}
-                    onChange={(event) => setShowPerf(event.target.checked)}
-                    className="mt-0.5 size-4 accent-main"
-                  />
-                  <label htmlFor={ids.perf} className="text-sm font-semibold">
-                    Show performance
-                  </label>
-                </div>
-              </div>
-            </div>
-            <p
-              id={`${ids.mirror}-hint`}
-              className="mt-3 text-xs text-ink-muted"
-            >
-              The mirror flips only the picture on screen. Frames are sent as
-              the camera sees them.
-            </p>
-            {showPerf && (
-              <div className="mt-5 border-t border-line pt-4">
-                <h3 className="flex items-center gap-2 text-sm font-bold">
-                  <GaugeIcon className="size-4 text-main" />
-                  Performance
-                </h3>
-                <div className="mt-3">
-                  {on && !locked ? (
-                    <PerfPanel stats={readStats} fps={fps} />
-                  ) : (
-                    <p className="text-sm text-ink-muted">
-                      Figures appear while the camera streams.
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-          </section>
+            </section>
+          </div>
         </div>
       </div>
+
+      {taken && (
+        <PictureView
+          state={picture.state}
+          cameraOn={on}
+          headingRef={pictureHeading}
+          onScanAgain={scanAgain}
+          onRetry={retryPicture}
+          onSnapshot={() => void saveSnapshot()}
+          snapshotDisabled={!snapshotReady}
+          onStopCamera={stopCamera}
+        />
+      )}
     </section>
   );
 }

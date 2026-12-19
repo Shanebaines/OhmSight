@@ -17,12 +17,17 @@ import { PhotoWithBox } from './PhotoWithBox.tsx';
 import { TipList } from './TipList.tsx';
 import type { Photo } from './useScan.ts';
 
+/** The button that starts over, unless a view says otherwise. */
+const CHOOSE = 'Choose another photo';
+
 interface AnswerProblemProps {
   photo: Photo;
   answer: PredictResponse;
   message: string;
   headingRef: Ref<HTMLHeadingElement>;
   onChoose: () => void;
+  /** The words on the button that starts over. */
+  chooseLabel?: string;
 }
 
 /** The photo was read, and the detector found no resistor in it. */
@@ -32,6 +37,7 @@ export function NoResistorView({
   message,
   headingRef,
   onChoose,
+  chooseLabel = CHOOSE,
 }: AnswerProblemProps) {
   return (
     <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
@@ -49,7 +55,7 @@ export function NoResistorView({
           The service said: {sentence(message)}
         </p>
         <Button className="mt-4" onClick={onChoose}>
-          Choose another photo
+          {chooseLabel}
         </Button>
       </Banner>
       <PhotoWithBox photo={photo} answer={answer} />
@@ -65,6 +71,7 @@ export function UnreadableView({
   message,
   headingRef,
   onChoose,
+  chooseLabel = CHOOSE,
 }: AnswerProblemProps & { code: ErrorCode }) {
   return (
     <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
@@ -81,7 +88,7 @@ export function UnreadableView({
           The service said: {sentence(message)}
         </p>
         <Button className="mt-4" onClick={onChoose}>
-          Choose another photo
+          {chooseLabel}
         </Button>
       </Banner>
       <PhotoWithBox photo={photo} answer={answer} state="idle" />
@@ -95,6 +102,8 @@ interface FailedViewProps {
   headingRef: Ref<HTMLHeadingElement>;
   onRetry: () => void;
   onChoose: () => void;
+  /** The words on the button that starts over. */
+  chooseLabel?: string;
 }
 
 /** The request gave no answer to show: offline, no service, or a refusal. */
@@ -104,6 +113,7 @@ export function FailedView({
   headingRef,
   onRetry,
   onChoose,
+  chooseLabel = CHOOSE,
 }: FailedViewProps) {
   const retry = (
     <Button className="mt-4" onClick={onRetry}>
@@ -116,7 +126,7 @@ export function FailedView({
       className="mt-4"
       onClick={onChoose}
     >
-      Choose another photo
+      {chooseLabel}
     </Button>
   );
   let banner;

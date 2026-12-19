@@ -1,8 +1,8 @@
 import type { ComponentType, SVGProps } from 'react';
 
 import {
+  CameraIcon,
   CheckIcon,
-  LockIcon,
   OfflineIcon,
   RotateIcon,
   StopIcon,
@@ -11,7 +11,7 @@ import {
 import type { ConnectionStatus, DropReason } from './connection.ts';
 
 /** Why frames are not being sent while the camera is on. */
-export type PauseReason = 'locked' | 'hidden';
+export type PauseReason = 'picture' | 'hidden';
 
 const DROPPED: Record<DropReason, string> = {
   unreachable: 'The OhmSight service is not answering (is make serve running?)',
@@ -29,8 +29,8 @@ function connectionText(
   status: ConnectionStatus,
   paused: PauseReason | null,
 ): Shown {
-  if (paused === 'locked') {
-    return { Icon: LockIcon, text: 'Paused: the reading is locked' };
+  if (paused === 'picture') {
+    return { Icon: CameraIcon, text: 'Paused: a picture was taken' };
   }
   if (paused === 'hidden') {
     return { Icon: StopIcon, text: 'Paused while the tab is hidden' };

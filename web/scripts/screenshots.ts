@@ -7,11 +7,12 @@
  *   reading two of the built-in samples with the real service, so start it
  *   first with `make serve`. The loading picture is taken while the answer is
  *   held back, then the answer is let through.
- * - live-reading.png, live-locked.png and live-blocked.png: Live camera mode,
- *   also with the real service. The camera is Chromium's fake one, playing a
- *   built-in sample photo, so the pictures show no one's room or face. The
- *   reading picture is taken while the service's answers are held back part
- *   way to the lock; live-blocked.png is a browser that refuses the camera.
+ * - live-reading.png, live-picture.png and live-blocked.png: Live camera
+ *   mode, also with the real service. The camera is Chromium's fake one,
+ *   playing a built-in sample photo, so the pictures show no one's room or
+ *   face. live-reading.png is taken while the service's answers are held back
+ *   part way to the picture; live-picture.png shows the picture's reading;
+ *   live-blocked.png is a browser that refuses the camera.
  *
  * It serves the built app with `vite preview` (which forwards /api to the
  * service) and drives the Edge already installed on the computer through
@@ -49,8 +50,11 @@ const WAIT_MS = 30_000;
 const CHANNEL = process.env.OHMSIGHT_BROWSER ?? 'msedge';
 /** The photo the fake camera shows: the five-band sample (true value 5.23 kΩ). */
 const CAMERA_PHOTO = '../src/scan/samples/seed2029-345.jpg';
-/** Readings in a row at which the reading picture is taken (8 lock). */
-const PICTURE_AT_STREAK = 6;
+/**
+ * Answers in a row with the resistor found at which live-reading.png is
+ * taken (at 8, the page takes its picture: src/live/steady.ts).
+ */
+const SHOT_AT_FOUND = 6;
 
 async function openPage(
   browser: Browser,
@@ -184,9 +188,11 @@ async function shootLive(base: string): Promise<void> {
       .context()
       .grantPermissions(['camera'], { origin: new URL(base).origin });
 
-    // Pass the service's answers on until the reading is part way to the
-    // lock, then hold them back until the picture is taken.
+    // Pass the service's answers on until the resistor has been found in
+    // SHOT_AT_FOUND in a row, then hold them back until the screenshot is
+    // taken. The fake camera's picture stands still, so the box stays put.
     let holding = false;
+    let found = 0;
     const held: (string | Buffer)[] = [];
     let release = (): void => {};
     await page.routeWebSocket('**/api/stream', (ws) => {
@@ -199,15 +205,12 @@ async function shootLive(base: string): Promise<void> {
         ws.send(message);
         if (typeof message !== 'string') return;
         const answer = JSON.parse(message) as {
-          smoothing?: { streak: number; locked: boolean };
+          type: string;
+          resistor?: unknown;
         };
-        if (
-          answer.smoothing !== undefined &&
-          !answer.smoothing.locked &&
-          answer.smoothing.streak >= PICTURE_AT_STREAK
-        ) {
-          holding = true;
-        }
+        if (answer.type !== 'result') return;
+        found = answer.resistor ? found + 1 : 0;
+        if (found >= SHOT_AT_FOUND) holding = true;
       });
       release = () => {
         holding = false;
@@ -219,24 +222,44 @@ async function shootLive(base: string): Promise<void> {
     await page.getByLabel('Show performance').check();
     await page.getByRole('button', { name: 'Start camera' }).click();
     await page.waitForFunction(
-      (streak) =>
+      (count) =>
         Number(
           document
             .querySelector('[role="meter"][aria-valuemax="8"]')
             ?.getAttribute('aria-valuenow') ?? 0,
-        ) >= streak,
-      PICTURE_AT_STREAK,
+        ) >= count,
+      SHOT_AT_FOUND,
       { timeout: WAIT_MS },
     );
     // Let the performance figures catch up with the answers so far.
     await page.waitForTimeout(1200);
     await capture(page, 'live-reading');
 
+    // Let the rest through: the page takes its picture and reads it.
     release();
     await page
-      .getByText('Locked', { exact: true })
+      .getByText('Picture taken', { exact: true })
       .waitFor({ timeout: WAIT_MS });
-    await capture(page, 'live-locked');
+    await page.waitForFunction(
+      () => {
+        const titles = Array.from(
+          document.querySelectorAll('h2'),
+          (h2) => h2.textContent ?? '',
+        );
+        if (
+          titles.some((t) => /^(Taking the picture|Reading the photo)/.test(t))
+        )
+          return false;
+        const read = titles.includes('Result');
+        return (
+          Array.from(document.images).every((image) => image.complete) &&
+          (!read || document.querySelector('svg image') !== null)
+        );
+      },
+      undefined,
+      { timeout: WAIT_MS },
+    );
+    await capture(page, 'live-picture');
     await page.context().close();
   } finally {
     await browser.close();

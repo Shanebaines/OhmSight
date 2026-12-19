@@ -4,7 +4,8 @@
 
 .PHONY: setup lint format typecheck test \
 	setup-train check-augmentation eval-detector band-crops eval-bands \
-	color-crops eval-color export-onnx parity benchmark-onnx disk benchmark-local \
+	color-crops eval-color export-onnx parity benchmark-onnx encoding-check disk \
+	benchmark-local \
 	train-local csv \
 	audit convert crop-samples split verify-split validate-real-world synthetic \
 	train-detector train-bands train-color eval serve web-setup web api-types
@@ -166,6 +167,14 @@ parity:
 # 3 rounds of 40 timed runs per setting.
 benchmark-onnx:
 	uv run python scripts/benchmark_onnx.py $(if $(ROUNDS),--rounds $(ROUNDS)) $(if $(RUNS),--runs $(RUNS))
+
+# Read each web sample photo (web/src/scan/samples/) with the app's pipeline,
+# as the original file, as lossless PNG and as JPEG at several qualities, to
+# see whether encoding it again changes the reading. Writes
+# reports/encoding_check.json and encoding_check.md
+# (docs/decisions/0028-live-picture.md). Needs the exported models.
+encoding-check:
+	uv run python scripts/check_encoding.py
 
 # Where the large working files go (data/, runs/, mlruns/, models/: the
 # repository, or OHMSIGHT_WORKDIR / configs/paths.yaml), how much room each

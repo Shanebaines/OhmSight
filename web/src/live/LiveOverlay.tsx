@@ -17,10 +17,7 @@ export interface LiveOverlayProps {
   box: Box | null;
   readout: string | null;
   status: string | null;
-  locked: boolean;
   mirror: boolean;
-  /** A frozen frame to draw under the overlay (a locked reading). */
-  still: ImageBitmap | null;
 }
 
 /**
@@ -34,9 +31,7 @@ export function LiveOverlay({
   box,
   readout,
   status,
-  locked,
   mirror,
-  still,
 }: LiveOverlayProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<Size | null>(null);
@@ -64,22 +59,20 @@ export function LiveOverlay({
     if (ctx === null) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, size.width, size.height);
-    if (still !== null) {
-      ctx.save();
-      if (mirror) {
-        ctx.translate(size.width, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(still, 0, 0, size.width, size.height);
-      ctx.restore();
-    }
     if (result === null) return;
     const layout = layoutOverlay(
-      sceneOf(result, { view: size, mirror, box, readout, status, locked }),
+      sceneOf(result, {
+        view: size,
+        mirror,
+        box,
+        readout,
+        status,
+        locked: false,
+      }),
       canvasMeasure(ctx),
     );
     drawOverlay(ctx, layout, overlayPalette(theme));
-  }, [size, result, box, readout, status, locked, mirror, still, theme]);
+  }, [size, result, box, readout, status, mirror, theme]);
 
   return (
     <canvas

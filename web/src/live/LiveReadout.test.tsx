@@ -1,9 +1,7 @@
-/** The lock UI: what the live readout shows before and after the lock. */
-import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+/** The live readout: the preview value and how close the picture is. */
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
-import { ToastProvider } from '../components/ToastProvider.tsx';
 import { LiveReadout, type LiveReadoutProps } from './LiveReadout.tsx';
 import type { LiveReadoutData } from './reading.ts';
 
@@ -12,84 +10,59 @@ const READING: LiveReadoutData = {
   confidence: 0.84,
   unsure: false,
   colors: ['green', 'red', 'orange', 'brown', 'green'],
-  locked: false,
-  streak: 5,
-  lockAfter: 8,
 };
 
 function renderReadout(props: Partial<LiveReadoutProps> = {}) {
-  const handlers = { onSnapshot: vi.fn(), onScanAgain: vi.fn() };
   render(
-    <ToastProvider>
-      <LiveReadout
-        data={READING}
-        cameraOn
-        headingRef={{ current: null }}
-        {...handlers}
-        {...props}
-      />
-    </ToastProvider>,
+    <LiveReadout
+      data={READING}
+      found={5}
+      cameraOn
+      headingRef={{ current: null }}
+      {...props}
+    />,
   );
-  return handlers;
 }
 
 describe('LiveReadout', () => {
+  it('asks to start the camera while it is off, with no meter', () => {
+    renderReadout({ data: null, cameraOn: false, found: 0 });
+    expect(
+      screen.getByText('Start the camera to read a resistor live.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('meter')).toBeNull();
+  });
+
   it('asks for a resistor while nothing is read', () => {
-    renderReadout({ data: null });
+    renderReadout({ data: null, found: 0 });
     expect(
       screen.getByText(/Hold one resistor up to the camera/),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Locked')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('meter', { name: 'Finding the resistor' }),
+    ).toHaveAttribute('aria-valuenow', '0');
   });
 
-  it('shows the reading and how close it is to locking, with no lock actions', () => {
+  it('shows the preview value and how close the picture is, in words', () => {
     renderReadout();
 
     const readout = screen.getByRole('region', { name: 'Reading' });
     expect(readout).toHaveTextContent('5.23 kΩ±0.5%');
     expect(readout).toHaveTextContent('Green, red, orange, brown, green');
     expect(
-      screen.getByRole('meter', { name: 'Holding steady' }),
-    ).toHaveAttribute('aria-valuetext', '5 of 8 readings in a row agree');
-    expect(screen.queryByText('Locked')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Capture snapshot' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Scan again' }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('meter', { name: 'Finding the resistor' }),
+    ).toHaveAttribute(
+      'aria-valuetext',
+      'Found in the same place in 5 of 8 frames in a row',
+    );
+    expect(screen.getByText('5 of 8 in a row')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('when locked: a "Locked" badge in words with an icon, the snapshot, scan again and copy', async () => {
-    const handlers = renderReadout({ data: { ...READING, locked: true } });
-
-    const badge = screen.getByText('Locked');
-    expect(badge.querySelector('svg')).not.toBeNull();
+  it('counts the resistor found even before a value is voted', () => {
+    renderReadout({ data: null, found: 3 });
     expect(
-      screen.getByRole('region', { name: 'Locked reading' }),
-    ).toHaveTextContent('5.23 kΩ');
-    expect(screen.queryByRole('meter', { name: 'Holding steady' })).toBeNull();
-    expect(
-      within(screen.getByRole('region', { name: 'Locked reading' })).getByRole(
-        'button',
-        { name: 'Copy value' },
-      ),
-    ).toBeInTheDocument();
-
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Capture snapshot' }));
-    await user.click(screen.getByRole('button', { name: 'Scan again' }));
-    expect(handlers.onSnapshot).toHaveBeenCalledOnce();
-    expect(handlers.onScanAgain).toHaveBeenCalledOnce();
-  });
-
-  it('disables the snapshot when there is no frame to save', () => {
-    renderReadout({
-      data: { ...READING, locked: true },
-      snapshotDisabled: true,
-    });
-    expect(
-      screen.getByRole('button', { name: 'Capture snapshot' }),
-    ).toBeDisabled();
+      screen.getByRole('meter', { name: 'Finding the resistor' }),
+    ).toHaveAttribute('aria-valuenow', '3');
   });
 });

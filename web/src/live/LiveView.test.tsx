@@ -1,6 +1,7 @@
 /**
- * Live camera mode, with the camera mocked (getUserMedia) and the stream
- * mocked (a fake WebSocket fed the service's real answers).
+ * Live camera mode, with the camera mocked (getUserMedia), the stream mocked
+ * (a fake WebSocket fed the service's real answers), the picture mocked
+ * (jsdom cannot draw) and POST /api/predict mocked with real answers.
  */
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -14,9 +15,18 @@ import {
   type Mock,
 } from 'vitest';
 
+import type { PredictResponse } from '../api/types.ts';
 import { ToastProvider } from '../components/ToastProvider.tsx';
 import { HIDDEN_STOP_MS, LiveView } from './LiveView.tsx';
+import { pictureBlob } from './picture.ts';
+import { STEADY_FRAMES } from './steady.ts';
 import { NO_RESISTOR, READ, streamResult, UNSURE } from './streamFixtures.ts';
+
+vi.mock('./picture.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  pictureBlob: vi.fn(),
+}));
+const makePicture = vi.mocked(pictureBlob);
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -51,6 +61,10 @@ class FakeSocket {
       ),
     );
   }
+  /** `count` answers in a row, from frame `from`. */
+  answers(answer: PredictResponse, from: number, count: number) {
+    for (let i = 0; i < count; i++) this.answer(streamResult(answer, from + i));
+  }
 }
 
 const track = {
@@ -67,11 +81,31 @@ let getUserMedia: Mock<
   (constraints: MediaStreamConstraints) => Promise<MediaStream>
 >;
 
+/** Mock fetch: each POST /api/predict gets the next answer. */
+function stubPredict(...answers: PredictResponse[]) {
+  const queue = [...answers];
+  const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    void input;
+    void init;
+    const body = queue.shift();
+    if (body === undefined) throw new Error('no answer left for /api/predict');
+    return Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
 beforeEach(() => {
   FakeSocket.all = [];
   track.stop.mockClear();
   getUserMedia = vi.fn(() => Promise.resolve(stream));
   vi.stubGlobal('WebSocket', FakeSocket);
+  makePicture.mockResolvedValue(new Blob(['png bytes'], { type: 'image/png' }));
   Object.defineProperty(window, 'isSecureContext', {
     configurable: true,
     value: true,
@@ -88,6 +122,15 @@ beforeEach(() => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     },
+  });
+  // jsdom has no object URLs; the picture is shown from one.
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: vi.fn(() => 'blob:picture'),
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    value: vi.fn(),
   });
   // jsdom plays no video.
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
@@ -119,6 +162,15 @@ async function startCamera(user: ReturnType<typeof userEvent.setup>) {
   return FakeSocket.all[0]!;
 }
 
+function finding() {
+  return screen.getByRole('meter', { name: 'Finding the resistor' });
+}
+
+function sentPicture(fetch: ReturnType<typeof stubPredict>): File {
+  const init = fetch.mock.calls[0]![1]!;
+  return (init.body as FormData).get('image') as File;
+}
+
 describe('before the camera starts', () => {
   it('says frames are not saved, and asks for nothing until Start camera', () => {
     renderLive();
@@ -131,7 +183,7 @@ describe('before the camera starts', () => {
 });
 
 describe('reading live', () => {
-  it('streams to the service and follows its vote', async () => {
+  it('streams to the service, previews its vote and counts the resistor found', async () => {
     const { user } = renderLive();
     const socket = await startCamera(user);
     expect(socket.url).toBe('ws://localhost:3000/api/stream');
@@ -143,56 +195,19 @@ describe('reading live', () => {
     expect(
       screen.getByText(/Hold one resistor up to the camera/),
     ).toBeInTheDocument();
+    expect(finding()).toHaveAttribute('aria-valuenow', '0');
 
-    socket.answer(streamResult(READ, 2, { streak: 3 }));
+    socket.answers(READ, 2, 3);
     expect(screen.getByRole('region', { name: 'Reading' })).toHaveTextContent(
       '5.23 kΩ±0.5%',
     );
-    expect(
-      screen.getByRole('meter', { name: 'Holding steady' }),
-    ).toHaveAttribute('aria-valuenow', '3');
-  });
+    expect(finding()).toHaveAttribute('aria-valuenow', '3');
 
-  it('locks when the service does: frozen readout, "Locked", then Scan again', async () => {
-    const { user } = renderLive();
-    const socket = await startCamera(user);
-    socket.open();
-    socket.answer(streamResult(READ, 1, { streak: 7 }));
-    socket.answer(streamResult(READ, 2, { streak: 8, locked: true }));
-
-    expect(screen.getByText('Locked')).toBeInTheDocument();
-    expect(
-      screen.getByRole('region', { name: 'Locked reading' }),
-    ).toHaveTextContent('5.23 kΩ');
-    expect(
-      screen.getByText('Paused: the reading is locked'),
-    ).toBeInTheDocument();
-    expect(socket.closed).toBe(1000);
-    await waitFor(() =>
-      expect(screen.getByText('Locked on 5.23 kΩ ±0.5%.')).toBeInTheDocument(),
-    );
-    // No picture was kept in jsdom, so there is nothing to save.
-    expect(
-      screen.getByRole('button', { name: 'Capture snapshot' }),
-    ).toBeDisabled();
-
-    // An answer still on its way changes nothing.
-    socket.answer(streamResult(UNSURE, 3, { value: '13 Ω ±1%' }));
-    expect(
-      screen.getByRole('region', { name: 'Locked reading' }),
-    ).toHaveTextContent('5.23 kΩ');
-
-    await user.click(screen.getByRole('button', { name: 'Scan again' }));
-
-    expect(screen.queryByText('Locked')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Live reading' })).toHaveFocus();
-    await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
-    const fresh = FakeSocket.all[1]!;
-    fresh.open();
-    fresh.answer(streamResult(UNSURE, 1));
-    expect(screen.getByRole('region', { name: 'Reading' })).toHaveTextContent(
-      '13 Ω±1%',
-    );
+    // A frame without the resistor starts the count again.
+    socket.answer(streamResult(NO_RESISTOR, 5));
+    expect(finding()).toHaveAttribute('aria-valuenow', '0');
+    expect(makePicture).not.toHaveBeenCalled();
+    expect(socket.closed).toBeNull();
   });
 
   it('stops the stream and the camera when the user stops it', async () => {
@@ -246,6 +261,133 @@ describe('reading live', () => {
 
     expect(track.stop).toHaveBeenCalled();
     expect(socket.closed).toBe(1000);
+  });
+});
+
+describe('the picture, once the resistor is steadily found', () => {
+  it(`is taken after ${STEADY_FRAMES} frames in a row, sent as a PNG and read like an upload`, async () => {
+    const fetch = stubPredict(READ);
+    const { user } = renderLive();
+    const socket = await startCamera(user);
+    socket.open();
+
+    socket.answers(READ, 1, STEADY_FRAMES - 1);
+    expect(makePicture).not.toHaveBeenCalled();
+    expect(socket.closed).toBeNull();
+
+    socket.answer(streamResult(READ, STEADY_FRAMES));
+
+    expect(socket.closed).toBe(1000);
+    expect(makePicture).toHaveBeenCalledOnce();
+    const result = await screen.findByRole('heading', { name: 'Result' });
+    await waitFor(() => expect(result).toHaveFocus());
+    expect(screen.getByText('Picture taken')).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Resistance' }),
+    ).toHaveTextContent('5.23 kΩ');
+    expect(screen.getByRole('region', { name: 'Step by step' })).toBeVisible();
+
+    const sent = sentPicture(fetch);
+    expect(fetch.mock.calls[0]![0]).toBe('/api/predict');
+    expect(sent.name).toBe('Camera picture');
+    expect(sent.type).toBe('image/png');
+
+    // The live view is out of the way while the result shows.
+    expect(screen.queryByRole('heading', { name: 'Live reading' })).toBeNull();
+    // jsdom keeps no frame, so there is nothing to save.
+    expect(
+      screen.getByRole('button', { name: 'Capture snapshot' }),
+    ).toBeDisabled();
+
+    // An answer still on its way changes nothing.
+    socket.answer(streamResult(UNSURE, STEADY_FRAMES + 1));
+    expect(
+      screen.getByRole('region', { name: 'Resistance' }),
+    ).toHaveTextContent('5.23 kΩ');
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('reads again on a fresh connection after Scan again', async () => {
+    stubPredict(READ);
+    const { user } = renderLive();
+    const socket = await startCamera(user);
+    socket.open();
+    socket.answers(READ, 1, STEADY_FRAMES);
+    await screen.findByRole('heading', { name: 'Result' });
+
+    await user.click(screen.getByRole('button', { name: 'Scan again' }));
+
+    expect(screen.queryByText('Picture taken')).toBeNull();
+    const heading = screen.getByRole('heading', { name: 'Live reading' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(finding()).toHaveAttribute('aria-valuenow', '0');
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
+    const fresh = FakeSocket.all[1]!;
+    fresh.open();
+    fresh.answer(streamResult(UNSURE, 1));
+    expect(screen.getByRole('region', { name: 'Reading' })).toHaveTextContent(
+      '13 Ω±1%',
+    );
+  });
+
+  it('says so when the picture shows no resistor, with Scan again', async () => {
+    stubPredict(NO_RESISTOR);
+    const { user } = renderLive();
+    const socket = await startCamera(user);
+    socket.open();
+    socket.answers(READ, 1, STEADY_FRAMES);
+
+    await screen.findByRole('heading', { name: 'No resistor found' });
+    // One in the picture's bar, one with the tips under "No resistor found".
+    const again = screen.getAllByRole('button', { name: 'Scan again' });
+    expect(again).toHaveLength(2);
+    expect(
+      screen.queryByRole('button', { name: 'Choose another photo' }),
+    ).toBeNull();
+
+    await user.click(again[1]!);
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
+  });
+
+  it('keeps the result when the camera is stopped, and starts it again on Scan again', async () => {
+    stubPredict(READ);
+    const { user } = renderLive();
+    const socket = await startCamera(user);
+    socket.open();
+    socket.answers(READ, 1, STEADY_FRAMES);
+    await screen.findByRole('heading', { name: 'Result' });
+
+    await user.click(screen.getByRole('button', { name: 'Stop camera' }));
+
+    expect(track.stop).toHaveBeenCalled();
+    expect(
+      screen.getByRole('region', { name: 'Resistance' }),
+    ).toHaveTextContent('5.23 kΩ');
+    expect(screen.queryByRole('button', { name: 'Stop camera' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Scan again' }));
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Live reading' }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it('goes on streaming, with a message, when the browser cannot make the picture', async () => {
+    makePicture.mockResolvedValue(null);
+    const fetch = stubPredict();
+    const { user } = renderLive();
+    const socket = await startCamera(user);
+    socket.open();
+    socket.answers(READ, 1, STEADY_FRAMES);
+
+    expect(
+      await screen.findByText('The picture was not taken'),
+    ).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
+    expect(finding()).toHaveAttribute('aria-valuenow', '0');
   });
 });
 

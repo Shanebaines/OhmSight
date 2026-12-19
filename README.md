@@ -183,8 +183,9 @@ React Router. It holds the design foundation (tokens, light and dark
 themes, components) and the Scan page, with its upload and live camera
 modes. Why it is built this way:
 [decision 0025](docs/decisions/0025-web-design-foundation.md),
-[decision 0026](docs/decisions/0026-scan-upload.md) and
-[decision 0027](docs/decisions/0027-live-camera.md).
+[decision 0026](docs/decisions/0026-scan-upload.md),
+[decision 0027](docs/decisions/0027-live-camera.md) and
+[decision 0028](docs/decisions/0028-live-picture.md).
 
 It needs Node.js 22.22 or later. Install its packages once, from
 `web/package-lock.json`:
@@ -251,33 +252,49 @@ them again after the models or the API change.
 
 Choose **Live camera** on the Scan page and press **Start camera**. The
 browser asks once for the camera. Hold one resistor up to it, side on, in
-good light. The page sends frames to `WS /api/stream`.
+good light. The page sends small frames to `WS /api/stream` to find the
+resistor, then takes one picture and reads it in full.
 
-- **What you see.**
+- **While it looks.**
   - Copper corners follow the resistor.
   - Each band gets a chip with its color in words and a line to the band.
-  - The value shows in a corner of the picture and in the Live reading
-    panel.
-  - A meter counts the readings in a row that agree.
-- **Lock.** When 8 readings in a row agree (the service's vote), the
-  picture freezes on the frame that was read. A "Locked" badge appears and
-  the stream stops. Then you can:
+  - A preview of the value shows in a corner of the picture and in the Live
+    reading panel.
+  - A meter, "Finding the resistor", counts the frames in a row with the
+    resistor in the same place.
+- **The picture.** When the resistor stays in place for 8 frames in a row
+  (about a second), the stream stops and the camera takes a picture of that
+  frame. The picture is sent at the camera's full size (up to 1920 pixels
+  across) as a lossless PNG to `POST /api/predict`, the same reading as an
+  upload. The result shows as in Upload mode: the value, the close-up with
+  the bands, the decode steps and the runner-ups, or what went wrong. Then
+  you can:
   - copy the value;
-  - press **Capture snapshot**, which downloads a PNG of that frame with
-    the overlay;
-  - press **Scan again**.
+  - press **Capture snapshot**, which downloads a PNG of the picture with
+    the reading drawn on it;
+  - press **Scan again**, which starts looking again;
+  - press **Stop camera**; the result stays on screen.
+- **Why a picture, and why PNG.** The live frames are shrunk to 640 pixels
+  and sent as JPEG, which keeps the stream quick. Encoding a photo as JPEG
+  again can change what the models read in it:
+  [reports/encoding_check.md](reports/encoding_check.md) (`make
+  encoding-check`) reads each sample photo as its original file, as PNG and
+  as JPEG at six qualities. The PNG read the same as the original for all
+  three samples; JPEG changed the reading of two of them at some qualities.
+  Why it is built this way:
+  [decision 0028](docs/decisions/0028-live-picture.md).
 - **Settings.**
   - Which camera, when there is more than one.
   - Frames a second: 4, 8 (the default), 12 or 15.
-  - **Mirror the view.** This flips only the picture on screen; frames are
-    sent as the camera sees them.
+  - **Mirror the view.** This flips only the picture on screen; frames and
+    the picture are sent as the camera sees them.
   - **Show performance.** This shows the round trip, the frames the service
     reads a second and the sending limit.
 - **Tips.** "More light" appears when the picture is dark, and "Hold
   steady" when the value keeps changing.
-- **Privacy.** Frames go to the service, are read in memory and are not
-  saved. Only Capture snapshot saves a picture, and only to your own
-  downloads.
+- **Privacy.** Frames and the picture go to the service, are read in
+  memory and are not saved. Only Capture snapshot saves a picture, and only
+  to your own downloads.
 - **Leaving.** Leaving the page releases the camera. A hidden tab pauses
   the stream at once and releases the camera after 30 seconds.
 - **Problems.** Each of these gets a help card with steps:
@@ -297,14 +314,17 @@ camera. Firefox and Safari have not been tried.
 
 Screenshots, taken with the real service and Chromium's fake camera playing
 the sample `seed2029-345`, so no webcam picture is in the repository:
-[reading](docs/screenshots/live-reading.png),
-[locked](docs/screenshots/live-locked.png) and
+[looking](docs/screenshots/live-reading.png),
+[the picture's result](docs/screenshots/live-picture.png) and
 [camera blocked](docs/screenshots/live-blocked.png).
 
 **They show a misreading.** That sample's true value is 5.23 kΩ, and the
-Upload mode reads it correctly. In the live path, the current models find 4
-of its 5 bands and lock on 1.3 kΩ ±0.5 %. A likely cause, not measured, is
-in [decision 0027](docs/decisions/0027-live-camera.md).
+Upload mode reads it correctly. Through the fake camera, the picture is read
+with 4 of its 5 bands, as 1.3 kΩ ±0.5 %. The fake camera does not hand on
+the file's own pixels, and this sample's reading flips with small changes
+to its pixels ([reports/encoding_check.md](reports/encoding_check.md)).
+With a real webcam, the picture also has more pixels than a stream frame.
+Reading a real resistor this way has not been tried yet.
 
 ### Design page
 
